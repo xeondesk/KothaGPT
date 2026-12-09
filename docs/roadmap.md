@@ -87,12 +87,13 @@ Master checklist (auto-verified coverage): `docs/checklist.md`
 - [x] observability (metrics, logs, tracing) (`make up` logs, `services/api` health, `evals/results`)
 - [x] cost monitoring (`infra/terraform` + `docs/infra-plan.md` cost stub)
 - [x] disaster recovery (`AgentStore` Redis/PG persistence, `VectorStore` snapshot/restore)
+- [x] developer workflow + release readiness gate (`docs/release-procedure.md`, `make release-check`)
 
 ## Phase 10 — Security (`docs/security-plan.md`)
 - [x] prompt injection + tool authorization + sandboxing (`services/security/injection.py` `is_injection`/`sanitize`, `authz.py` `Authorizer` budget/approval)
 - [x] secrets + auth + rate limiting + encryption (`services/security/secrets.py` vault/redact, `services/api/api/auth.py` `require_api_token` + `require_api_token_websocket` `?token=`, `encrypt-inventory`)
 - [x] PII guard + audit + abuse detection (`data/pipeline/quality.py` PII, `services/security` audit log, `make eval-security`)
-- [x] poisoning detection + supply chain + artifact signing (`make sbom-check`, `services/api` artifact `digest`, `test_artifact_signing` stub)
+- [x] poisoning detection + supply chain + artifact signing (`make sbom-check` in CI, signed file/dir manifests in `services/security/signing.py`, enforced for the `engine` backend via `docs/release-artifacts.md`)
 - [x] red-team testing (`make redteam-drill`, 3 injection blocked/5 authz denied)
 
 ## Phase 10.5 — Production Model Family (`docs/production-model-plan.md`)

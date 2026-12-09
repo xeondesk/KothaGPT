@@ -163,13 +163,9 @@ final surface, then guards it forever.
 
 | Requested item | Workstream |
 | --- | --- |
-| Platform detection & CLI flags | WS-1 |
-| Dispatcher + shared library contract | WS-1 |
+| Platform detection & CLI flags · Dispatcher + shared library contract | WS-1 |
 | `print_bootstrap_preview(platform)` dry-run | WS-2 |
-| Linux bootstrap module | WS-3 |
-| macOS bootstrap module | WS-3 |
-| Windows bootstrap module | WS-3 |
-| Toolchain install (Python/Go/Rust) | WS-3 |
+| Linux bootstrap module · macOS bootstrap module · Windows bootstrap module · Toolchain install (Python/Go/Rust) | WS-3 |
 | `make bootstrap` single source of truth | WS-4 |
 | CI gate + regression tests | WS-5 |
 

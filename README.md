@@ -51,7 +51,12 @@ supported across every SDK. See `docs/sdk.md` for the full API reference and
 cp .env.example .env
 make bootstrap
 make test
+make coverage   # critical-path coverage gate (≥80%)
 ```
+
+Supported Python: **3.12** (CI baseline, pinned in `.python-version`);
+`pyproject.toml` requires 3.11+. Newer interpreters are expected to work but
+are not the release baseline.
 
 Bootstrap works on Linux, macOS, and Windows and previews its steps before
 running them:

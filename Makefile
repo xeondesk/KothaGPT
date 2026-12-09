@@ -48,6 +48,10 @@ tokenizer: | $(VENV)
 test: | $(VENV)
 	$(PYTHON) -m pytest tests
 
+# A7: critical-path coverage gate (config in pyproject.toml, fail_under=80).
+coverage: | $(VENV)
+	$(PYTHON) -m pytest tests -q --cov --cov-report=term-missing
+
 lint: | $(VENV)
 	$(RUFF) check .
 	cargo fmt --check --manifest-path packages/rust-sdk/Cargo.toml
@@ -430,6 +434,18 @@ eval-redteam: | $(VENV)
 baseline: | $(VENV)
 	$(PYTHON) -m scripts.baseline
 
+# KGPT-007: Release readiness. Non-strict reports warnings for missing
+# dataset/tokenizer/checkpoint/baselines; strict promotes them to failures.
+release-check: | $(VENV)
+	$(PYTHON) scripts/release_check.py $(if $(MODEL),--model "$(MODEL)") \
+		$(if $(TOKENIZER),--tokenizer "$(TOKENIZER)") \
+		$(if $(REQUIRE_SIGNATURES),--require-signatures)
+
+release-check-strict: | $(VENV)
+	$(PYTHON) scripts/release_check.py --strict --require-signatures \
+		$(if $(MODEL),--model "$(MODEL)") \
+		$(if $(TOKENIZER),--tokenizer "$(TOKENIZER)")
+
 # WS-1/WS-6: retrain on the normalized corpus and freeze tokenizer + vocab
 # (artifacts/best/, vocab/, DECISION.md). On real data use the target vocab
 # size; CI uses a small size so the artifact is cheap to produce.
@@ -498,10 +514,19 @@ sdk-build:
 
 # --- Security -----------------------------------------------------------
 
-.PHONY: secrets-scan encrypt-inventory sbom-check eval-security redteam-drill
+.PHONY: secrets-scan encrypt-inventory sbom-check eval-security redteam-drill sign-artifacts verify-artifacts
 
 secrets-scan: | $(VENV)
 	$(PYTHON) -c "import pathlib; from services.security.secrets import scan_for_secrets; hits=[]; [hits.extend(scan_for_secrets(p.read_text(errors='ignore'))) for p in pathlib.Path('.').rglob('*.py') if '.venv' not in str(p) and 'tests/' not in str(p) and '.git' not in str(p)]; print('secrets-scan', 'FAIL' if hits else 'OK')"
+
+# WS-13: sign/verify release artifacts (requires KOTHA_ARTIFACT_KEY or KEY_FILE).
+sign-artifacts: | $(VENV)
+	@test -n "$(ARTIFACTS)" || { echo "set ARTIFACTS='/path/to/model /path/to/tokenizer'"; exit 2; }
+	$(PYTHON) scripts/sign_artifacts.py $(if $(KEY_FILE),--key-file "$(KEY_FILE)") $(ARTIFACTS)
+
+verify-artifacts: | $(VENV)
+	@test -n "$(ARTIFACTS)" || { echo "set ARTIFACTS='/path/to/model /path/to/tokenizer'"; exit 2; }
+	$(PYTHON) scripts/sign_artifacts.py --verify $(if $(KEY_FILE),--key-file "$(KEY_FILE)") $(ARTIFACTS)
 
 encrypt-inventory: | $(VENV)
 	@echo "TLS: api:443, storage: SSE-S3, db: at-rest pgcrypto — inventory OK"

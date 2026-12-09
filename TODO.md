@@ -32,12 +32,16 @@ Status legend:
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Python test suite | `make test` | **677 passed, 2 skipped** (82 test modules; requires `torch`, `numpy`, and editable SDK/CLI installs) |
+| Python test suite | `make test` | **690 passed, 2 skipped** (82 test modules; requires `torch`, `numpy`, and editable SDK/CLI installs) |
 | Repository baseline | `make baseline` | **OK**, with 2 warnings: dataset version and tokenizer artifact not materialized |
 | Developer doctor | `make doctor` | **OK**, same 2 warnings |
-| Plan review | `make plans-check` | **19 plans, 0 problems, 14 warnings** (duplicate WS traceability mappings; non-blocking) |
+| Plan review | `make plans-check` | **19 plans, 0 problems, 0 warnings** |
+| Critical-path coverage | `make coverage` | **81.92%** (gate: 80%) |
+| Python baseline | `.python-version` / `pyproject.toml` | **3.12** in CI, `>=3.11` supported |
 | Security checks | `make eval-security` | **13 passed** |
-| SBOM inventory | `make sbom-check` | **OK** (writes dependency lock inventory) |
+| SBOM inventory | `make sbom-check` | **OK** (dependency lock inventory, now a CI gate) |
+| Artifact signing | `scripts/sign_artifacts.py --verify` | **OK** (sign/verify round trip; enforced for `engine`) |
+| Release readiness | `make release-check` | **PASS** with 5 warnings (dataset, tokenizer, checkpoint, mock-only baselines, dirty tree) until A1–A4 |
 | Tier configs | `make config-validate` | **OK** for nano/small/medium/large |
 | Bangla evaluation | `make eval-bangla` | **OK**, writes dated JSON + Markdown reports |
 | Eval suites | `ls evals/suites` | **28 suites** |
@@ -70,7 +74,7 @@ release-grade supply-chain enforcement.
 | Web app / SDKs / CLI | 🟡 | Next.js app + Python/TS/Go/Rust SDKs + CLI; test-covered scaffolds, not published releases |
 | Evaluation | 🟡 | 28 suites, release gate, frozen baselines; baselines and gate currently exercise the **mock** target |
 | Infrastructure | 🟡 | Docker Compose, Terraform/GPU docs, observability plan; not a validated deployment |
-| Security | 🟡 | Injection, authz, sandbox, secrets, PII, audit, abuse, poisoning tests; SBOM not in CI and signing is a stub |
+| Security | 🟡 | Injection, authz, sandbox, secrets, PII, audit, abuse, poisoning tests; SBOM + signing gates in CI, signing enforced for `engine` |
 | Production model family | 🟡 | Tier configs validate, MoE/multimodal/routing scaffolding; no real per-tier model artifacts |
 | Ecosystem | 🟡 | Hubs/marketplaces are scaffolds; no operating services |
 
@@ -92,27 +96,22 @@ release-grade supply-chain enforcement.
 
 ### P1 — blocks a trustworthy release process
 
-4. **Documentation overstates completion.** `docs/roadmap.md` marks every phase
-   `[x]`, while most model/training/runtime items are smoke-level. Conversely,
-   `docs/security-plan.md` still says controls are "not built" even though
-   `services/security/` exists. `docs/FINAL_ASSESSMENT.md` and
-   `docs/audit/ENGINEERING_GAP_ANALYSIS.md` predate KGPT-001…007 and contain
-   stale claims (for example, "root `pyproject.toml` is absent").
-5. **KGPT-006 remains open.** `make sbom-check` works but is not a CI step;
-   artifact signing (`services/security/signing.py`) is an HMAC stub with a test
-   key and is not enforced before deployment.
-6. **KGPT-007 remains open.** `make baseline`/`make doctor` exist, but there is
-   no single release procedure that checks model + dataset versions and signs off
-   the deployment artifact.
+4. **Release gate needs real artifacts to be meaningful.** `make release-check`
+   exists and is wired into CI, but until A1–A4 land it passes with warnings for a
+   missing dataset/tokenizer/checkpoint and mock-only baselines. `--strict` is
+   the actual promotion gate.
 
 ### P2 — maintenance and hygiene
 
-7. `make plans-check` reports 14 non-blocking traceability warnings (duplicate
-   WS mappings in the production-model plan).
-8. CI targets Python 3.12; local verification here ran on Python 3.13. Both pass,
-   but the supported-version contract should be explicit.
-9. No coverage measurement is enforced, so "green tests" does not yet mean
-   "well-covered critical paths".
+5. KGPT-006 residual: the SBOM gate inventories lockfiles but does not scan for
+   CVEs yet, and signing-key rotation is a manual procedure
+   (`docs/release-artifacts.md`).
+6. Historical docs (`docs/FINAL_ASSESSMENT.md`, `docs/audit/*`,
+   `docs/roadmap/*`) now carry banners, but their underlying text still predates
+   KGPT-001…007.
+7. `docs/roadmap.md` marks phases `[x]` when they are implemented/scaffolded; the
+   legend points here for verified vs smoke-level status. Keeping the two in
+   sync is ongoing work.
 
 ---
 
@@ -145,22 +144,22 @@ plan when complete.
      `make eval-gate`.
    - Acceptance: CI fails on a critical regression against the real backend; the
      baseline is reproducible from a documented command.
-5. **A5 — Close KGPT-006 security/release gates (P1, owner: `services/security`
-   + `infra/`)**
-   - Add `make sbom-check` to CI, replace the artifact-signing test key with a
-     managed secret, and require signature verification before loading a
-     deployment artifact.
-   - Acceptance: SBOM step is required in CI; unsigned artifacts are rejected;
-     secret handling is documented.
-6. **A6 — Documentation truth pass (P1, owner: docs owners)**
-   - Mark `docs/FINAL_ASSESSMENT.md` and `docs/audit/*` as historical, add a
-     status legend to `docs/roadmap.md`, and align the security plan's "current
-     state" with the implemented modules.
-   - Acceptance: one document (`TODO.md` + `docs/roadmap.md`) is the canonical
-     status source; no plan claims a phase is verified without an artifact/test.
-7. **A7 — Hygiene pass (P2)**
-   - Resolve the 14 `plans-check` warnings, add a coverage threshold for critical
-     modules, and document Python 3.12 as the CI baseline.
+5. **A5 — Close KGPT-006 security/release gates (P1) — ✅ done**
+   - `make sbom-check` and a sign/verify round trip now run in CI.
+   - `services/security/signing.py` signs files and directories, requires
+     `KOTHA_ARTIFACT_KEY`, and rejects placeholder/short keys.
+   - The `engine` backend verifies model + tokenizer signatures by default and
+     fails closed; the flow is documented in `docs/release-artifacts.md`.
+6. **A6 — Documentation truth pass (P1, owner: docs owners) — ✅ done**
+   - Historical banners added to `docs/FINAL_ASSESSMENT.md` and
+     `docs/audit/ENGINEERING_GAP_ANALYSIS.md`; a status legend was added to
+     `docs/roadmap.md`; the security plan's current-state table now matches
+     `services/security/`.
+7. **A7 — Hygiene pass (P2) — ✅ done**
+   - `make plans-check` now reports **0 warnings** (traceability tables grouped
+     by workstream).
+   - `make coverage` enforces **80%** on critical paths; current result 81.92%.
+   - Python 3.12 is pinned in `.python-version` and documented in `README.md`.
 
 ---
 
@@ -176,6 +175,8 @@ plan when complete.
 - [x] CI validation, plan review, bootstrap checks, unit tests and lint.
 - [x] Repository baseline/doctor commands (`scripts/baseline.py`,
   `scripts/doctor.py`).
+- [x] Python 3.12 CI baseline (`.python-version`, `README.md`) and critical-path
+  coverage gate (`make coverage`, 80%).
 - [ ] Materialize the dataset and tokenizer release artifacts (A1/A2).
 
 Plans: `docs/foundation-plan.md`, `docs/foundation.md`,
@@ -314,17 +315,20 @@ Plan: `docs/eval-plan.md`.
 
 Plan: `docs/infra-plan.md`.
 
-### 11. Security — 🟡 controls tested, release gates open
+### 11. Security — 🟡 controls tested, release gates wired
 
 - [x] Prompt-injection detection/sanitization, tool authorization, sandbox.
 - [x] Secrets vault/redaction, API auth, rate limiting, encryption inventory.
 - [x] PII guard, audit log, abuse detection, poisoning detection.
-- [x] SBOM script and artifact-signing test.
+- [x] SBOM gate in CI and artifact signing/verification.
 - [x] `make eval-security` (13 tests).
-- [ ] SBOM required in CI; signing uses a managed key and is enforced (A5).
+- [x] SBOM required in CI; signing uses a managed key and is enforced for
+  `engine` (A5).
+- [ ] CVE scanning and automated key rotation.
 - [ ] Red-team cadence and public model-card limitations.
 
-Plan: `docs/security-plan.md`. Backlog item: **KGPT-006 (open)**.
+Plan: `docs/security-plan.md`. Release flow: `docs/release-artifacts.md`.
+Backlog item: **KGPT-006 (done)**.
 
 ### 12. Production model family — 🟡 scaffolding
 
@@ -364,10 +368,13 @@ Source: `docs/roadmap/IMPLEMENTATION_BACKLOG.md`.
   `release-eval-gate`).
 - [x] **KGPT-005** — Bangla robustness expansion
   (`evals/suites/bangla-robustness.yaml`, 24 fixtures).
-- [ ] **KGPT-006** — Security policy and model provenance: SBOM in CI, enforced
-  artifact signatures, documented secret handling.
+- [x] **KGPT-006** — Security policy and model provenance: SBOM in CI, enforced
+  artifact signatures, documented secret handling (`docs/release-artifacts.md`).
+  Residual: CVE scanning and automated key rotation.
 - [ ] **KGPT-007** — Developer workflow and release training: one documented
   local workflow, release procedure with model/dataset version checks.
+  ✅ workflow + gate implemented (`docs/release-procedure.md`,
+  `make release-check`); pending real artifacts to clear strict warnings.
 
 ---
 
@@ -388,7 +395,7 @@ by its mapped plan via `make plans-check` (`scripts/check_plans.py`).
 - Phase 7b — Ecosystem: `docs/ecosystem-plan.md`
 - Phase 8 — Evaluation: `docs/eval-plan.md`
 - Phase 9 — Infrastructure: `docs/infra-plan.md`
-- Phase 10 — Security: `docs/security-plan.md`
+- Phase 10 — Security: `docs/security-plan.md`, `docs/release-artifacts.md`
 - Phase 10.5 — Production model family: `docs/production-model-plan.md`
 - Cross-cutting: `docs/bootstrap-migration-plan.md`,
   `docs/eval-plan.md`, `docs/infra-plan.md`, `docs/security-plan.md`,
@@ -425,12 +432,15 @@ Owner map (suggested):
 ```bash
 # Environment (CI uses Python 3.12; local also verified on 3.13)
 uv sync --all-groups            # or make bootstrap
-make test                       # 677 passed, 2 skipped at review time
+make test                       # 690 passed, 2 skipped at review time
+make coverage                   # 81.92% on critical paths (gate: 80%)
 make baseline && make doctor    # expect 2 warnings until A1/A2 land
-make plans-check                # 19 plans, 0 problems
+make release-check              # PASS with warnings until A1–A4; strict is the gate
+make plans-check                # 19 plans, 0 problems, 0 warnings
 make config-validate            # tier configs load
 make eval-security              # 13 tests
 make sbom-check                 # dependency inventory
+make verify-artifacts ARTIFACTS="<model-dir> <tokenizer>"  # signed release artifacts
 make eval-bangla                # writes dated reports
 ```
 
@@ -438,7 +448,7 @@ make eval-bangla                # writes dated reports
 
 - **Weeks 0–2:** A1 dataset release, A2 tokenizer artifact, A3 real checkpoint,
   A4 real baselines (the four P0 items).
-- **Weeks 2–4:** A5 security gates, A6 docs truth pass; first real SFT run.
+- **Weeks 2–4:** First real SFT run; KGPT-007 release procedure; CVE scanning.
 - **Weeks 4–8:** RAG/agent grounded evaluation on the real model; tier artifacts.
 - **Weeks 8–12:** Scale & production: long-context, multi-GPU, deployment,
   monitoring, release candidate.

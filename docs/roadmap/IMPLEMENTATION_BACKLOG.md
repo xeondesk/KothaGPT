@@ -225,9 +225,25 @@ Security checks exist, but release-grade provenance and supply-chain enforcement
 - KGPT-002
 
 ### Acceptance Criteria
-- [ ] SBOM or dependency review is part of CI.
-- [ ] Signed or checksum-verified model metadata is required for deployment.
-- [ ] Runtime secret handling is documented and reviewable.
+- [x] SBOM or dependency review is part of CI.
+- [x] Signed or checksum-verified model metadata is required for deployment.
+- [x] Runtime secret handling is documented and reviewable.
+
+### Implementation (completed)
+- `scripts/sbom.py` runs as the `WS-12 SBOM gate` in CI.
+- `services/security/signing.py` signs files (`.sig` sidecars) and directories
+  (`artifact-manifest.json`) with HMAC-SHA256; the key comes from
+  `KOTHA_ARTIFACT_KEY`, weak/short keys are rejected, and tampered/missing files
+  fail verification.
+- `EngineBackend` verifies model + tokenizer signatures by default for the
+  `engine` backend and fails closed (`UNAVAILABLE`, no mock fallback).
+- `make sign-artifacts` / `make verify-artifacts` and
+  `scripts/sign_artifacts.py` provide the release flow.
+- `.env.example` documents the key and `KOTHAGPT_REQUIRE_ARTIFACT_SIGNATURE`;
+  `docs/release-artifacts.md` documents generation, signing, verification, key
+  rotation, and failure modes.
+- CI runs a sign/verify round trip plus `make eval-security`.
+- Residual: CVE scanning and automated key rotation are follow-ups.
 
 ## KGPT-007 — Standardize Developer Workflow and Release Training
 Priority: P2  
@@ -255,6 +271,16 @@ Developer experience is strong but still fragmented across API, data, and ML too
 - KGPT-001
 
 ### Acceptance Criteria
-- [ ] One local workflow is documented and passes reliably.
-- [ ] Health and runtime status checks are defined.
-- [ ] Release procedure includes model and dataset version checks.
+- [x] One local workflow is documented and passes reliably.
+- [x] Health and runtime status checks are defined.
+- [x] Release procedure includes model and dataset version checks.
+
+### Implementation (completed)
+- `docs/release-procedure.md` documents the local workflow (bootstrap → baseline
+  → test/coverage/lint/plans-check → security) and the promotion checklist.
+- `scripts/release_check.py` / `make release-check` validate Python, git state,
+  dataset `CURRENT`+`MANIFEST.json`, tokenizer artifact, model signature, eval
+  baselines, SBOM lockfiles, and release docs. `--strict` turns warnings into
+  failures; `make release-check-strict` verifies `MODEL`/`TOKENIZER` signatures.
+- `/health` and `/v1/models/runtime` expose the runtime contract (KGPT-002).
+- CI runs `make release-check` in the `validate` job.

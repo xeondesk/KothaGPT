@@ -56,6 +56,29 @@ class EngineBackend(MockBackend):
             )
             return
 
+        if config.require_artifact_signature:
+            from services.security.signing import (
+                ArtifactVerificationError,
+                require_verified_artifact,
+            )
+
+            try:
+                require_verified_artifact(model_path)
+                tokenizer_inside_model = model_path.is_dir() and tokenizer_cfg.is_relative_to(
+                    model_path
+                )
+                if not tokenizer_inside_model:
+                    require_verified_artifact(tokenizer_cfg)
+            except ArtifactVerificationError as exc:
+                self._runtime_error = exc
+                self._runtime_status = RuntimeStatus.UNAVAILABLE
+                self._runtime_notes = (
+                    "Configured model or tokenizer artifact failed signature verification; "
+                    "unsigned artifacts are not servable."
+                )
+                logger.exception("Artifact signature verification failed")
+                return
+
         try:
             self._engine = self._load_engine(
                 checkpoint=model_path,

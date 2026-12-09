@@ -20,6 +20,18 @@ jobs:
           .venv/bin/pip install -r services/api/requirements.txt
           .venv/bin/pip install ruff fakeredis
           pip install -r services/api/requirements.txt ruff fakeredis
+      - name: WS-12 SBOM gate
+        run: make sbom-check
+      - name: WS-13 artifact signing gate
+        run: |
+          export KOTHA_ARTIFACT_KEY="$(.venv/bin/python -c 'import secrets; print(secrets.token_hex(32))')"
+          mkdir -p /tmp/kotha-artifact/checkpoints
+          echo "ci-weights" > /tmp/kotha-artifact/checkpoints/best.pt
+          echo '{"vocab_size": 16}' > /tmp/kotha-artifact/config.json
+          .venv/bin/python scripts/sign_artifacts.py /tmp/kotha-artifact
+          .venv/bin/python scripts/sign_artifacts.py --verify /tmp/kotha-artifact
+      - name: Security checks
+        run: make eval-security
       - name: Build CI dataset from fixtures
         run: make ci-data-build
       - name: make data-validate
@@ -28,6 +40,8 @@ jobs:
         run: make ci-tokenizer-build
       - name: Tokenizer artifact existence check
         run: make tokenizer-check
+      - name: KGPT-007 release readiness
+        run: make release-check
       - name: WS-7 tokenizer efficiency gate
         run: make tokenizer-bench
       - name: WS-9 Bangla evaluation (mock backend)
@@ -141,13 +155,15 @@ jobs:
           .venv/bin/pip install --upgrade pip
           .venv/bin/pip install -r services/api/requirements.txt -e packages/python-sdk -e packages/cli
           .venv/bin/pip install ruff fakeredis
+          .venv/bin/pip install pytest-cov
           .venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
           .venv/bin/pip install numpy
           pip install -r services/api/requirements.txt -e packages/python-sdk -e packages/cli ruff fakeredis
+          pip install pytest-cov
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install numpy
-      - name: Run tests
-        run: make test
+      - name: Run tests with critical-path coverage gate
+        run: make coverage
       - name: Tokenize shards (WS-1/2)
         run: python -m pytest tests/test_tokenize_shards.py
       - name: Memmap loader (WS-3)

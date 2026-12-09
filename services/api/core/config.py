@@ -43,6 +43,7 @@ class RuntimeConfig:
     quant: str = _DEFAULT_QUANT
     checkpoint_path: str | None = None
     tokenizer_path: str | None = None
+    require_artifact_signature: bool = False
     cors_origins: list[str] = field(default_factory=lambda: ["http://localhost:3000"])
 
     @classmethod
@@ -104,6 +105,23 @@ class RuntimeConfig:
         if tokenizer_path == "":
             tokenizer_path = None
 
+        raw_signature = mapping.get("KOTHAGPT_REQUIRE_ARTIFACT_SIGNATURE")
+        if raw_signature is None:
+            # Production backends fail closed by default; local/mock backends do
+            # not need signed artifacts.
+            require_artifact_signature = backend == "engine"
+        else:
+            value = str(raw_signature).strip().lower()
+            if value in {"1", "true", "yes", "on"}:
+                require_artifact_signature = True
+            elif value in {"0", "false", "no", "off"}:
+                require_artifact_signature = False
+            else:
+                raise ValueError(
+                    "KOTHAGPT_REQUIRE_ARTIFACT_SIGNATURE must be a boolean "
+                    "(true/false/1/0/yes/no/on/off)"
+                )
+
         cors_raw = mapping.get("KOTHAGPT_CORS_ORIGINS") or mapping.get("CORS_ORIGINS", "")
         cors_origins = [o.strip() for o in cors_raw.split(",") if o.strip()] or [
             "http://localhost:3000"
@@ -120,6 +138,7 @@ class RuntimeConfig:
             quant=quant,
             checkpoint_path=checkpoint_path,
             tokenizer_path=tokenizer_path,
+            require_artifact_signature=require_artifact_signature,
             cors_origins=cors_origins,
         )
 

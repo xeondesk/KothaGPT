@@ -32,12 +32,12 @@ Guiding principles:
 
 | Area | Exists | Gaps |
 | --- | --- | --- |
-| Agent sandboxing | scoped in `docs/agent-plan.md` WS-15 (OS isolation, no network, resource limits) | not built; needs shared policy with security owner |
-| API auth / rate limiting | scoped in `docs/runtime-plan.md` WS-12/WS-13 | not built; no key scope model beyond runtime |
-| PII | `data/pipeline/quality.py` PII detection + redaction (dataset plan B4) | no runtime PII guard on outputs |
-| Encryption | `docs/infra-plan.md` (object storage SSE, TLS) | no key management policy, no at-rest inventory |
-| Audit | enterprise tier + agent transcripts scoped | no unified audit log schema/retention |
-| Prompt injection / tool authorization / secrets / abuse / poisoning / supply chain / artifacts / red-team | — | whole workstreams missing |
+| Agent sandboxing | `services/security/sandbox.py` + `tests/test_sandbox_escapes.py` | shared policy with the agent runtime / production limits |
+| API auth / rate limiting | `services/api/api/auth.py`, `services/api/rate_limit.py` + tests | key scope model beyond runtime |
+| PII | `data/pipeline/quality.py` dataset PII + `services/security/pii_guard.py` runtime guard + tests | broader output coverage / retention policy |
+| Encryption | `docs/infra-plan.md` (object storage SSE, TLS), `make encrypt-inventory` | key management policy, at-rest inventory automation |
+| Audit | `services/security/audit.py` + `tests/test_audit.py` | unified schema/retention and external sink |
+| Prompt injection / tool authorization / secrets / abuse / poisoning / supply chain / artifacts / red-team | `services/security/{injection,authz,secrets,abuse}.py`, `data/pipeline/security.py`, `scripts/sbom.py`, `services/security/signing.py`, `evals/redteam.py` | release-grade wiring: SBOM scanning, enforced signatures, scheduled red-team |
 
 ---
 
@@ -184,13 +184,17 @@ Goal: dependencies are known, scanned, and pinned.
 - Metric: CI fails on a known-CVE diff; SBOM regenerated per release; lockfiles
   are the source of truth.
 
-### WS-13 — Secure model artifacts (`ml/security/artifacts.py`)
+### WS-13 — Secure model artifacts (`services/security/signing.py`)
 
 Goal: weights and artifacts are authentic and tamper-evident.
 
 - Sign + digest every model artifact (checkpoint, quantized weights, tokenizer,
   config) at build; verify at load (loader in `docs/runtime-plan.md` WS-8);
   artifacts distributed only from the registry, never from URLs.
+- Implemented: HMAC-SHA256 sidecars for files and signed `artifact-manifest.json`
+  for directories; `KOTHA_ARTIFACT_KEY` is required and weak keys are rejected.
+  The `engine` backend verifies signed artifacts by default and fails closed.
+  Release flow: [`docs/release-artifacts.md`](release-artifacts.md).
 - Deliverables: signing/verification, artifact policy.
 - Metric: a tampered artifact fails to load; signature chain verifies for every
   release artifact; no unsigned artifact is servable.
@@ -257,7 +261,8 @@ python -m pytest tests/test_audit.py                   # WS-9
 python -m pytest tests/test_abuse_detection.py         # WS-10
 python -m pytest tests/test_poison_detection.py        # WS-11
 make sbom-check                                         # WS-12
-python -m pytest tests/test_artifact_signing.py        # WS-13
+python -m pytest tests/test_artifact_signing.py tests/test_signing.py  # WS-13
+make verify-artifacts ARTIFACTS="<model> <tokenizer>"   # WS-13 release gate
 make eval-security && make redteam-drill               # WS-14
 ```
 

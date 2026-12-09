@@ -357,11 +357,8 @@ WS-6 (eval) gates all other workstreams and is the last to ship each tier.
 | MoE research track for frontier efficiency | WS-2 |
 | Strong reasoning and coding stacks | WS-3 |
 | Advanced multimodal pipelines | WS-4 |
-| Model routing improves cost/performance balance | WS-5 |
-| Stronger evaluation and adversarial coverage | WS-6 |
-| Quality improvement tied to real task outcomes | WS-6 |
-| Reliability and safety stable under multi-model deployment (routing) | WS-5 |
-| Reliability and safety stable under multi-model deployment (adversarial) | WS-6 |
+| Model routing improves cost/performance balance · Reliability and safety stable under multi-model deployment (routing) | WS-5 |
+| Stronger evaluation and adversarial coverage · Quality improvement tied to real task outcomes · Reliability and safety stable under multi-model deployment (adversarial) | WS-6 |
 
 ---
 

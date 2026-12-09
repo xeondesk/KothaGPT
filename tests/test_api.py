@@ -122,16 +122,28 @@ def test_backend_registration_requires_backend_contract():
 
 
 def test_runtime_config_validates_backend_and_limits(monkeypatch):
+    monkeypatch.delenv("KOTHAGPT_REQUIRE_ARTIFACT_SIGNATURE", raising=False)
     monkeypatch.setenv("KOTHAGPT_BACKEND", "mock")
     config = RuntimeConfig.from_env()
     assert config.backend == "mock"
     assert config.model_id == "kothagpt"
     assert config.device == "cpu"
     assert config.quant == "none"
+    assert config.require_artifact_signature is False
 
     monkeypatch.setenv("KOTHAGPT_BACKEND", "real")
     real_cfg = RuntimeConfig.from_env()
     assert real_cfg.backend == "engine"
+    # Production backends fail closed unless explicitly opted out.
+    assert real_cfg.require_artifact_signature is True
+
+    monkeypatch.setenv("KOTHAGPT_REQUIRE_ARTIFACT_SIGNATURE", "false")
+    assert RuntimeConfig.from_env().require_artifact_signature is False
+
+    monkeypatch.setenv("KOTHAGPT_REQUIRE_ARTIFACT_SIGNATURE", "not-a-bool")
+    with pytest.raises(ValueError, match="KOTHAGPT_REQUIRE_ARTIFACT_SIGNATURE"):
+        RuntimeConfig.from_env()
+    monkeypatch.delenv("KOTHAGPT_REQUIRE_ARTIFACT_SIGNATURE", raising=False)
 
     monkeypatch.setenv("KOTHAGPT_MODEL_ID", "kothagpt-small")
     monkeypatch.setenv("KOTHAGPT_DEVICE", "cuda:0")
@@ -256,6 +268,7 @@ def test_engine_generation_failure_does_not_fall_back_to_mock(monkeypatch, tmp_p
 
     monkeypatch.setenv("KOTHAGPT_MODEL_CHECKPOINT", str(checkpoint))
     monkeypatch.setenv("KOTHAGPT_TOKENIZER_PATH", str(tokenizer))
+    monkeypatch.setenv("KOTHAGPT_REQUIRE_ARTIFACT_SIGNATURE", "false")
     monkeypatch.setattr(EngineBackend, "_load_engine", lambda *args, **kwargs: BrokenEngine())
     backend = EngineBackend()
 
@@ -265,6 +278,48 @@ def test_engine_generation_failure_does_not_fall_back_to_mock(monkeypatch, tmp_p
     with pytest.raises(BackendUnavailableError, match="mock output is not used"):
         backend.chat(_chat_request("পরীক্ষা"))
     assert backend.runtime_status == RuntimeStatus.DEGRADED
+
+
+def test_engine_backend_rejects_unsigned_artifacts(monkeypatch, tmp_path):
+    checkpoint = tmp_path / "model.pt"
+    checkpoint.write_bytes(b"unsigned weights")
+    tokenizer = tmp_path / "tokenizer.json"
+    tokenizer.write_text("{}", encoding="utf-8")
+
+    monkeypatch.setenv("KOTHAGPT_BACKEND", "engine")
+    monkeypatch.setenv("KOTHAGPT_MODEL_CHECKPOINT", str(checkpoint))
+    monkeypatch.setenv("KOTHAGPT_TOKENIZER_PATH", str(tokenizer))
+    monkeypatch.delenv("KOTHAGPT_REQUIRE_ARTIFACT_SIGNATURE", raising=False)
+
+    backend = EngineBackend()
+
+    from services.api.core.runtime_contract import RuntimeStatus
+
+    assert backend.runtime_status == RuntimeStatus.UNAVAILABLE
+    assert "signature verification" in backend.runtime_notes.lower()
+
+
+def test_engine_backend_accepts_signed_artifacts(monkeypatch, tmp_path):
+    from services.security.signing import sign_artifact
+
+    checkpoint = tmp_path / "model.pt"
+    checkpoint.write_bytes(b"signed weights")
+    tokenizer = tmp_path / "tokenizer.json"
+    tokenizer.write_text("{}", encoding="utf-8")
+
+    monkeypatch.setenv("KOTHAGPT_BACKEND", "engine")
+    monkeypatch.setenv("KOTHAGPT_MODEL_CHECKPOINT", str(checkpoint))
+    monkeypatch.setenv("KOTHAGPT_TOKENIZER_PATH", str(tokenizer))
+    monkeypatch.setenv("KOTHA_ARTIFACT_KEY", "unit-test-signing-key-0123456789")
+    sign_artifact(checkpoint)
+    sign_artifact(tokenizer)
+
+    monkeypatch.setattr(EngineBackend, "_load_engine", lambda *args, **kwargs: object())
+    backend = EngineBackend()
+
+    from services.api.core.runtime_contract import RuntimeStatus
+
+    assert backend.runtime_status == RuntimeStatus.READY
 
 
 def _chat_request(message: str):

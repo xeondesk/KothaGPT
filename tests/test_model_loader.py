@@ -35,3 +35,12 @@ def test_engine_uses_registry_loader_when_no_checkpoint_is_given():
 def test_loader_rejects_unsupported_quant_mode():
     with pytest.raises(ValueError, match="unsupported quant mode"):
         load_model("kothagpt", quant="fp16")
+
+
+def test_loader_requires_signed_artifact_when_enabled(monkeypatch):
+    from services.security.signing import ArtifactVerificationError
+
+    monkeypatch.setenv("KOTHAGPT_REQUIRE_ARTIFACT_SIGNATURE", "1")
+    monkeypatch.setenv("KOTHA_ARTIFACT_KEY", "unit-test-signing-key-0123456789")
+    with pytest.raises(ArtifactVerificationError, match="signature verification failed"):
+        load_model("kothagpt")

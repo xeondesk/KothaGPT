@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,23 @@ from ml.inference.registry import get_registry
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
 _ALLOWED_QUANT_LEVELS = {"none", "int8", "int4", "bf16"}
+
+
+def _signature_required(flag: bool | None) -> bool:
+    if flag is not None:
+        return flag
+    return os.getenv("KOTHAGPT_REQUIRE_ARTIFACT_SIGNATURE", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+def _require_signed_artifact(path: Path) -> None:
+    from services.security.signing import require_verified_artifact
+
+    require_verified_artifact(path)
 
 
 def _normalize_quant(quant: str | None) -> str:
@@ -53,7 +71,12 @@ def _model_config_for_record(rec, artifact: Path):
     )()
 
 
-def load_model(model_id: str = "kothagpt", device: str = "cpu", quant: str = "none"):
+def load_model(
+    model_id: str = "kothagpt",
+    device: str = "cpu",
+    quant: str = "none",
+    require_signature: bool | None = None,
+):
     reg = get_registry()
     rec = reg.get(model_id)
     if not rec:
@@ -67,6 +90,9 @@ def load_model(model_id: str = "kothagpt", device: str = "cpu", quant: str = "no
     )
     if not artifact.is_absolute():
         artifact = _REPO_ROOT / artifact
+
+    if _signature_required(require_signature):
+        _require_signed_artifact(artifact)
 
     from ml.models import KothaGPT
     from ml.tokenizer import load_tokenizer
@@ -109,6 +135,12 @@ def load_model(model_id: str = "kothagpt", device: str = "cpu", quant: str = "no
     return model, tok, rec
 
 
-def hot_reload(model_id: str, old_model: Any, device: str = "cpu", quant: str = "none"):
+def hot_reload(
+    model_id: str,
+    old_model: Any,
+    device: str = "cpu",
+    quant: str = "none",
+    require_signature: bool | None = None,
+):
     # Simple: load new and return, caller swaps reference atomically.
-    return load_model(model_id, device=device, quant=quant)
+    return load_model(model_id, device=device, quant=quant, require_signature=require_signature)

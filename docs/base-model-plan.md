@@ -220,18 +220,11 @@ WS-2 and WS-6-9 layer the training framework on top; WS-7/8 build on WS-6.
 | Transformer architecture নির্বাচন | WS-1 |
 | PyTorch ভিত্তিক training framework তৈরি | WS-2 |
 | Model configuration system তৈরি | WS-3 |
-| Embedding layer | WS-4 |
-| Attention layer | WS-4 |
-| Transformer blocks | WS-4 |
-| Feed-forward network | WS-4 |
-| Normalization | WS-4 |
-| Positional encoding | WS-4 |
+| Embedding layer · Attention layer · Transformer blocks · Feed-forward network · Normalization · Positional encoding | WS-4 |
 | Output head | WS-5 |
 | Model checkpoint system | WS-6 |
 | Distributed training support | WS-7 |
-| Mixed precision training | WS-8 |
-| Gradient accumulation | WS-8 |
-| Gradient checkpointing | WS-8 |
+| Mixed precision training · Gradient accumulation · Gradient checkpointing | WS-8 |
 | Training monitoring | WS-9 |
 
 ## Tests

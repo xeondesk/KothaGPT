@@ -110,6 +110,8 @@ def _check_makefile_targets() -> tuple[bool, bool, str]:
         "eval-bangla",
         "plans-check",
         "baseline",
+        "coverage",
+        "release-check",
     ]
     missing = [t for t in required_targets if f"{t}:" not in text]
     return _report(

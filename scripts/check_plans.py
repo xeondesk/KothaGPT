@@ -3,8 +3,8 @@
 Reviews every ``docs/*-plan.md`` for required structure and verifies internal +
 cross-document consistency:
 
-- ``docs/*.md`` referenced by any plan, the roadmap, or TODO must exist;
-- every plan file must be linked from ``docs/roadmap.md`` or ``TODO``;
+- ``docs/*.md`` referenced by any plan, the roadmap, or ``TODO.md`` must exist;
+- every plan file must be linked from ``docs/roadmap.md`` or ``TODO.md``;
 - **new-format plans** (those with ``### WS-N`` workstreams *and* a
   ``## Traceability`` table) are additionally reviewed for:
   - required sections: Current state, Workstreams, Sequencing & dependencies,
@@ -51,6 +51,15 @@ REQUIRED_SECTIONS = (
     "Traceability",
     "Tests",
 )
+
+
+def _todo_path(root: Path) -> Path:
+    """Return the roadmap TODO file, preferring ``TODO.md``.
+
+    ``TODO`` is kept as a fallback so fixtures and older checkouts still work.
+    """
+    todo_md = root / "TODO.md"
+    return todo_md if todo_md.exists() else root / "TODO"
 
 
 @dataclass
@@ -172,9 +181,10 @@ def review_plan(path: Path) -> PlanReport:
 def verify_links(reports: list[PlanReport], root: Path) -> list[str]:
     problems: list[str] = []
     plan_files = sorted(root.glob(PLAN_GLOB))
+    todo = _todo_path(root)
 
     linked_in_roadmap_or_todo: set[str] = set()
-    for doc in (root / "docs/roadmap.md", root / "TODO"):
+    for doc in (root / "docs/roadmap.md", todo):
         if not doc.exists():
             problems.append(f"missing {doc.relative_to(root)}")
             continue
@@ -184,10 +194,12 @@ def verify_links(reports: list[PlanReport], root: Path) -> list[str]:
     # Every plan must be referenced by the roadmap or TODO.
     for plan in plan_files:
         if f"docs/{plan.name}" not in linked_in_roadmap_or_todo:
-            problems.append(f"plan not linked from docs/roadmap.md or TODO: docs/{plan.name}")
+            problems.append(
+                f"plan not linked from docs/roadmap.md or {todo.name}: docs/{plan.name}"
+            )
 
     # Every docs link inside every plan + roadmap + TODO must resolve.
-    for path in [*plan_files, root / "docs/roadmap.md", root / "TODO"]:
+    for path in [*plan_files, root / "docs/roadmap.md", todo]:
         text = path.read_text(encoding="utf-8")
         for m in DOCS_LINK.finditer(text):
             target = root / m.group(0)

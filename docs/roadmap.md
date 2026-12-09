@@ -1,5 +1,9 @@
 # Roadmap
 
+> Status legend: `[x]` means implemented or scaffolded and covered by a test,
+> command, or plan mapping — not necessarily a verified production capability.
+> See `TODO.md` for the verified / scaffolded / blocked status of each milestone.
+
 Master checklist (auto-verified coverage): `docs/checklist.md`
 
 ## Phase 0 — Foundation (`docs/foundation-plan.md`)

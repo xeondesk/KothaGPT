@@ -12,7 +12,7 @@ Guiding principles:
   comparison report, benchmark dataset, eval report).
 - The tokenizer/vocab freeze happens **after** normalization + transliteration
   land, so the vocabulary reflects the final input pipeline.
-- Success metrics are objective and tracked in `docs/` + `TODO`.
+- Success metrics are objective and tracked in `docs/` + `TODO.md`.
 
 ---
 

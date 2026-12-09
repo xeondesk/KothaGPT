@@ -1,5 +1,8 @@
 # Final Technical Assessment
 
+> **Historical snapshot** (pre-KGPT-001…007, November 2026). Some findings are
+> now addressed; see `TODO.md` for current verified status and open work.
+
 ## 1. What is KothaGPT actually capable of today?
 
 KothaGPT is an active Bangla-first AI engineering monorepo with concrete implementation work in:

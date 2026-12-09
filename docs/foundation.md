@@ -10,7 +10,7 @@ entry only by updating the record and re-running the plan checker.
 - **Decision:** Bangla-first, developer-focused AI platform covering the full
   stack (tokenizer → dataset → base model → instruction → preference → runtime
   → RAG → agents → SDK → platform → hub).
-- **Rationale:** aligned with `README.md`, `TODO`, and every plan in `docs/`.
+- **Rationale:** aligned with `README.md`, `TODO.md`, and every plan in `docs/`.
 - **Rejected:** single-model API service with no own stack.
 
 ## WS-2 — Language scope (bn / en / multilingual)

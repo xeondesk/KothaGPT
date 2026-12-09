@@ -19,7 +19,7 @@ Guiding principles:
   `docs/pretraining-plan.md` → `docs/runtime-plan.md` and defines the first
   user-visible milestone.
 - The repository is the source of truth: project naming, ownership, and CI
-  standards are settled here and reflected in `README.md`, `TODO`, and
+  standards are settled here and reflected in `README.md`, `TODO.md`, and
   `.github/`.
 
 ---
@@ -46,7 +46,7 @@ Guiding principles:
 Goal: a one-paragraph mission every plan can be checked against.
 
 - Write the mission + non-goals (what KothaGPT will *not* do in v1) and the
-  success definition (from `TODO` metrics: data coverage, eval scores, latency,
+  success definition (from `TODO.md` metrics: data coverage, eval scores, latency,
   cost).
 - **Decision record** `docs/foundation.md` with rationale + review date.
 - Deliverables: mission statement, non-goals, success metrics.
@@ -135,10 +135,10 @@ Goal: clear, compatible licenses for code vs weights vs data.
 
 Goal: stable identity and repository hygiene.
 
-- Fix the name/branding ("KothaGPT") and ownership map (from `TODO` owners);
+- Fix the name/branding ("KothaGPT") and ownership map (from `TODO.md` owners);
   settle repo conventions (branching, PR, issue labels, CODEOWNERS) and the
   `Makefile`/CI standard.
-- Ensure `README.md` and `TODO` reflect the decisions above.
+- Ensure `README.md` and `TODO.md` reflect the decisions above.
 - Deliverables: branding + governance docs, repo config.
 - Metric: CI runs on every PR; CODEOWNERS routes plans/SDK/API correctly;
   README links the foundation record.

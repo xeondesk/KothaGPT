@@ -77,6 +77,17 @@ def test_plan_must_be_linked_from_roadmap_or_todo(tmp_path):
     assert any("not linked" in p for p in problems)
 
 
+def test_todo_md_is_preferred_over_legacy_todo(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    plan = docs / "linked-plan.md"
+    plan.write_text("# Linked\n\nGoal: test.\n", encoding="utf-8")
+    (docs / "roadmap.md").write_text("# Roadmap\n", encoding="utf-8")
+    (tmp_path / "TODO").write_text("No plan links here.\n", encoding="utf-8")
+    (tmp_path / "TODO.md").write_text("See `docs/linked-plan.md`.\n", encoding="utf-8")
+    assert verify_links([review_plan(plan)], tmp_path) == []
+
+
 def test_checker_runnable_as_module():
     import subprocess
 

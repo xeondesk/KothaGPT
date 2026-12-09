@@ -14,6 +14,24 @@ except ImportError:
     torch = None  # type: ignore
 
 
+def _load_checkpoint_state(path: Path) -> object:
+    """Load a checkpoint safely, allowing the config dataclasses we serialize.
+
+    Trainer checkpoints embed a ``BaseModelConfig`` (nested dataclasses) as
+    metadata, which ``weights_only=True`` rejects unless the classes are
+    explicitly allowlisted. The model weights themselves are plain tensors.
+    """
+    try:
+        return torch.load(path, map_location="cpu", weights_only=True)
+    except Exception:  # noqa: BLE001 - retry once with the config allowlist
+        from ml.models.config import BaseModelConfig, DataConfig, ModelConfig, TrainingConfig
+
+        with torch.serialization.safe_globals(
+            [BaseModelConfig, ModelConfig, TrainingConfig, DataConfig]
+        ):
+            return torch.load(path, map_location="cpu", weights_only=True)
+
+
 class KothaGPTEngine:
     def __init__(
         self,
@@ -66,7 +84,7 @@ class KothaGPTEngine:
                 state_path = ckpt_path / "checkpoints" / f"step-{0:07d}.pt"
                 if not state_path.is_file():
                     raise FileNotFoundError(f"checkpoint not found in {ckpt_path}")
-            state = torch.load(state_path, map_location="cpu", weights_only=True)
+            state = _load_checkpoint_state(state_path)
             model_state = state.get("model_state", state) if isinstance(state, dict) else state
             self.model.load_state_dict(model_state, strict=True)
         else:
@@ -77,7 +95,7 @@ class KothaGPTEngine:
                 raise FileNotFoundError(f"config not found for checkpoint {ckpt_path}")
             config = load_config(config_path)
             self.model = KothaGPT(config.model)
-            state = torch.load(ckpt_path, map_location="cpu", weights_only=True)
+            state = _load_checkpoint_state(ckpt_path)
             model_state = state.get("model_state", state) if isinstance(state, dict) else state
             self.model.load_state_dict(model_state, strict=True)
         self.context_window = config.model.max_position_embeddings if "config" in locals() else 512

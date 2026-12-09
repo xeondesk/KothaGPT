@@ -1,3 +1,5 @@
+import pathlib
+
 import pytest
 
 from ml.sft.templates import apply_chat_template, check_tokenizer_coverage, parse_chat_template
@@ -48,13 +50,14 @@ def test_sft_trainer_smoke():
     from ml.tokenizer import load_tokenizer
 
     config = load_config("ml/configs/sft.yaml")
-    # Use tiny vocab from fixtures if best not exists
-    import pathlib
-
+    # The smoke model must match the tokenizer actually loaded: sft.yaml pins a
+    # tiny fixture vocab (698), while a locally built release artifact is far
+    # larger. Size the embedding table to the loaded tokenizer.
     tok_path = pathlib.Path("ml/tokenizer/artifacts/best/tokenizer.json")
     if not tok_path.exists():
         pytest.skip("no tokenizer")
     tok = load_tokenizer(tok_path)
+    config.model.vocab_size = len(tok.vocab)
     records = load_jsonl("tests/fixtures/instruction.jsonl")
     model = KothaGPT(config.model)
     metrics = run_sft_trainer(model, records[:4], tok, max_steps=2, batch_size=2, max_length=128)

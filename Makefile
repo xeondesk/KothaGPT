@@ -3,6 +3,14 @@ PYTHON ?= $(VENV)/bin/python
 RUFF ?= $(VENV)/bin/ruff
 BLOCK_SIZE ?= 4096
 
+# A1–A4 release smoke artifacts (see docs/release-procedure.md).
+RELEASE_CORPUS_PARQUET ?= /tmp/kotha-data/bnwiki.parquet
+RELEASE_CORPUS_CHARS ?= 60000000
+TOKENIZER_VOCAB ?= 8000
+TOKENIZER_STRIDE ?= 10
+DEVICE ?= cpu
+EVAL_MAX_NEW_TOKENS ?= 8
+
 $(VENV):
 	python3 -m venv $(VENV)
 	$(PYTHON) -m pip install --upgrade pip
@@ -44,6 +52,65 @@ tokenizer: | $(VENV)
 	$(PYTHON) -m ml.tokenizer.cli experiments \
 		--corpus data/processed/$$(cat data/processed/CURRENT 2>/dev/null)/train \
 		--out ml/tokenizer/artifacts
+
+# A1: fetch/extract a bounded CC-BY-SA Bengali Wikipedia shard and build a
+# versioned dataset release (provenance + license enforced).
+release-corpus: | $(VENV)
+	$(PYTHON) scripts/prepare_bangla_corpus.py --parquet "$(RELEASE_CORPUS_PARQUET)" \
+		--download --target-chars $(RELEASE_CORPUS_CHARS)
+	KOTHAGPT_DATASET_REGISTRY=data/processed/registry.json $(PYTHON) -m data.pipeline.cli run \
+		--raw-dir data/raw --version-label wikipedia-bn-20231101 \
+		--min-chars 200 --min-words 30 --require-license \
+		--license-map data/raw/.licenses-wikipedia-bn.json \
+		--pii-mode drop --shard-size 2000
+
+# A2: freeze the tokenizer artifact from the current dataset release.
+release-tokenizer: | $(VENV)
+	$(PYTHON) -m ml.tokenizer.cli freeze \
+		--corpus data/processed/$$(cat data/processed/CURRENT)/train \
+		--algorithm bpe --vocab-size $(TOKENIZER_VOCAB) --min-frequency 2 \
+		--sample-stride $(TOKENIZER_STRIDE) --coverage-docs 2000 --gate --out ml/tokenizer
+
+# A3: pre-tokenize and train the small release smoke checkpoint.
+release-tokenized: | $(VENV)
+	$(PYTHON) -m ml.tokenize_shards \
+		--corpus data/processed/$$(cat data/processed/CURRENT) \
+		--tokenizer ml/tokenizer/artifacts/best --block-size 512 \
+		--out data/tokenized --force
+
+release-train: | $(VENV)
+	$(PYTHON) -m ml.trainer.cli run --config ml/configs/smoke-release.yaml \
+		--out ml/pretrain/artifacts/kothagpt --device $(DEVICE)
+
+# A4: freeze real (non-mock) baselines against the smoke checkpoint.
+release-baselines: | $(VENV)
+	$(PYTHON) -m evals.run --suite evals/suites/bangla.yaml --split all --target model \
+		--checkpoint ml/pretrain/artifacts/kothagpt \
+		--tokenizer ml/tokenizer/artifacts/best/tokenizer.json \
+		--max-new-tokens $(EVAL_MAX_NEW_TOKENS) --out-dir evals/results/baseline --name bangla-model
+	@for s in bangla-robustness safety refusal preference; do \
+		$(PYTHON) -m evals.run --suite evals/suites/$$s.yaml --split all --target model \
+			--checkpoint ml/pretrain/artifacts/kothagpt \
+			--tokenizer ml/tokenizer/artifacts/best/tokenizer.json \
+			--max-new-tokens $(EVAL_MAX_NEW_TOKENS) --out-dir evals/results/baseline --name $$s-model || exit 1; \
+	done
+	$(PYTHON) -m evals.run --suite evals/suites/hallucination.yaml \
+		--data-dir data/benchmarks/hallucination/v1 --split all --target model \
+		--checkpoint ml/pretrain/artifacts/kothagpt \
+		--tokenizer ml/tokenizer/artifacts/best/tokenizer.json \
+		--max-new-tokens $(EVAL_MAX_NEW_TOKENS) --out-dir evals/results/baseline --name hallucination-model
+	@for s in sft-bn sft-en sft-code sft-reasoning; do \
+		$(PYTHON) -m evals.run --suite evals/suites/$$s.yaml --split all --target model \
+			--checkpoint ml/pretrain/artifacts/kothagpt \
+			--tokenizer ml/tokenizer/artifacts/best/tokenizer.json \
+			--max-new-tokens 16 --out-dir evals/results/baseline --name $$s-model || exit 1; \
+	done
+
+# A4: self-check that the frozen model baselines form a complete gate set.
+release-gate: | $(VENV)
+	$(PYTHON) -m evals.gate \
+		--candidate $$(ls evals/results/baseline/*-model.json) \
+		--baseline $$(ls evals/results/baseline/*-model.json)
 
 test: | $(VENV)
 	$(PYTHON) -m pytest tests

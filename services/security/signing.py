@@ -177,7 +177,15 @@ def verify_artifact(path: str | Path, key: bytes | str | None = None) -> bool:
         except Exception:  # noqa: BLE001
             return False
         return expected == actual
-    return _verify_file(target, resolved_key)
+    if _verify_file(target, resolved_key):
+        return True
+    # A file may be shipped inside a signed directory artifact (for example a
+    # tokenizer path that points at ``best/tokenizer.json``). Accept it when its
+    # containing directory has a valid signed manifest.
+    parent = target.parent
+    if (parent / MANIFEST_NAME).is_file():
+        return verify_artifact(parent, key=resolved_key)
+    return False
 
 
 def require_verified_artifact(path: str | Path, key: bytes | str | None = None) -> None:

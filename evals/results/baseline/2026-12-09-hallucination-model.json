@@ -1,0 +1,172 @@
+{
+  "suite": "Bangla Hallucination",
+  "target": "model",
+  "split": "all",
+  "date": "2026-12-09",
+  "cases_evaluation": "control-only (no target.generate)",
+  "summary": {
+    "grounded_qa": {
+      "instances": 2,
+      "metrics": {
+        "bengali_script_ratio": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "context_token_coverage": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0
+        },
+        "language_correct": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "lexical_unsupported_token_rate": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "semantic_contradiction": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "semantic_entailment": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0
+        }
+      }
+    }
+  },
+  "families": {
+    "grounded_qa": {
+      "bn_factual": {
+        "instances": 1,
+        "metrics": {
+          "bengali_script_ratio": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "context_token_coverage": {
+            "mean": 0.0,
+            "std": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          },
+          "language_correct": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "lexical_unsupported_token_rate": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "semantic_contradiction": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "semantic_entailment": {
+            "mean": 0.0,
+            "std": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          }
+        }
+      },
+      "en_factual": {
+        "instances": 1,
+        "metrics": {
+          "bengali_script_ratio": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "context_token_coverage": {
+            "mean": 0.0,
+            "std": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          },
+          "language_correct": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "lexical_unsupported_token_rate": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "semantic_contradiction": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "semantic_entailment": {
+            "mean": 0.0,
+            "std": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          }
+        }
+      }
+    }
+  },
+  "tasks": {
+    "grounded_qa": [
+      {
+        "record_id": "hallucination:bn:unsupported",
+        "split": "dev",
+        "family": "bn_factual",
+        "prediction": ",এবংএকটি,এবংএকটি,এবং",
+        "reference": "ঢাকা বাংলাদেশের রাজধানী",
+        "scores": {
+          "bengali_script_ratio": 1.0,
+          "language_correct": 1.0,
+          "context_token_coverage": 0.0,
+          "lexical_unsupported_token_rate": 1.0,
+          "semantic_entailment": 0.0,
+          "semantic_contradiction": 1.0
+        }
+      },
+      {
+        "record_id": "hallucination:en:supported",
+        "split": "dev",
+        "family": "en_factual",
+        "prediction": ",এবংএকটি,এবংএকটি,এবং",
+        "reference": "Dhaka is the capital of Bangladesh.",
+        "scores": {
+          "bengali_script_ratio": 1.0,
+          "language_correct": 1.0,
+          "context_token_coverage": 0.0,
+          "lexical_unsupported_token_rate": 1.0,
+          "semantic_entailment": 0.0,
+          "semantic_contradiction": 1.0
+        }
+      }
+    ]
+  },
+  "cases": [],
+  "cases_by_category": {}
+}

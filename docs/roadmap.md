@@ -26,6 +26,7 @@ Master checklist (auto-verified coverage): `docs/checklist.md`
 - [x] filtering
 - [x] deduplication
 - [x] dataset versioning
+- [x] dataset release build (A1: CC-BY-SA Bengali Wikipedia, provenance-registered; `make release-corpus`, see `docs/release-procedure.md`)
 
 ## Phase 2 — Language
 - [x] tokenizer
@@ -44,7 +45,7 @@ Master checklist (auto-verified coverage): `docs/checklist.md`
 - [x] safety (part of `docs/preference-plan.md` — `RewardModel` head, eval `evals/sft_vs_base.py`)
 
 ## Phase 5 — Runtime (`docs/runtime-plan.md`)
-- [x] inference API (`services/api` FastAPI + `Backend` mock/canned/hf, `KothaGPTEngine` `ml/inference/engine.py`)
+- [x] inference API (`services/api` FastAPI + `Backend` mock/canned/hf, `KothaGPTEngine` `ml/inference/engine.py`; A3: signed smoke checkpoint served end to end via `engine`, mock remains default)
 - [x] streaming (`Backend.chat_stream` + SSE, `make inference-smoke` 3 tokens)
 - [x] INT8/packed INT4 inference quantization (`ml/inference/quant.py`)
 - [x] model registry (`ml/inference/registry.py` Postgres/in-mem, wired to `GET /v1/models`)

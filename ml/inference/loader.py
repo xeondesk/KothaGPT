@@ -113,9 +113,11 @@ def load_model(
     model = KothaGPT(cfg.model)
     ckpt = artifact / "checkpoints" / "best.pt"
     if ckpt.is_file():
-        import torch
+        # Trainer checkpoints embed the config dataclasses; reuse the engine's
+        # allowlisted loader instead of a plain weights_only load.
+        from ml.inference.engine import _load_checkpoint_state
 
-        state = torch.load(ckpt, map_location="cpu", weights_only=True)
+        state = _load_checkpoint_state(ckpt)
         model_state = state.get("model_state", state) if isinstance(state, dict) else state
         model.load_state_dict(model_state, strict=False)
 

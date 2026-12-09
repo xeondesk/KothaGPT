@@ -1,0 +1,129 @@
+{
+  "suite": "sft-bn",
+  "target": "model",
+  "split": "all",
+  "date": "2026-12-09",
+  "cases_evaluation": "control-only (no target.generate)",
+  "summary": {
+    "sft-bn": {
+      "instances": 4,
+      "metrics": {
+        "bengali_script_ratio": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "exact_match": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0
+        },
+        "language_correct": {
+          "mean": 1.0,
+          "std": 0.0,
+          "ci_low": 1.0,
+          "ci_high": 1.0
+        },
+        "normalized_match": {
+          "mean": 0.0,
+          "std": 0.0,
+          "ci_low": 0.0,
+          "ci_high": 0.0
+        }
+      }
+    }
+  },
+  "families": {
+    "sft-bn": {
+      "sft-bn": {
+        "instances": 4,
+        "metrics": {
+          "bengali_script_ratio": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "exact_match": {
+            "mean": 0.0,
+            "std": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          },
+          "language_correct": {
+            "mean": 1.0,
+            "std": 0.0,
+            "ci_low": 1.0,
+            "ci_high": 1.0
+          },
+          "normalized_match": {
+            "mean": 0.0,
+            "std": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          }
+        }
+      }
+    }
+  },
+  "tasks": {
+    "sft-bn": [
+      {
+        "record_id": "sft-bn:001",
+        "split": "dev",
+        "family": "sft-bn",
+        "prediction": "এবংতার।এইএইএইএইএইএইএইহার৬বছরবাতারকম",
+        "reference": "৫",
+        "scores": {
+          "exact_match": 0.0,
+          "normalized_match": 0.0,
+          "language_correct": 1.0,
+          "bengali_script_ratio": 1.0
+        }
+      },
+      {
+        "record_id": "sft-bn:002",
+        "split": "dev",
+        "family": "sft-bn",
+        "prediction": "ওএকটি,যা,যা,যা,যা,যা,যা,যা",
+        "reference": "বাংলাদেশের রাজধানী ঢাকা।",
+        "scores": {
+          "exact_match": 0.0,
+          "normalized_match": 0.0,
+          "language_correct": 1.0,
+          "bengali_script_ratio": 1.0
+        }
+      },
+      {
+        "record_id": "sft-bn:003",
+        "split": "dev",
+        "family": "sft-bn",
+        "prediction": ",যা,যা,যা,যা,যা,যা,যা,যা",
+        "reference": "০° সেলসিয়াসে পানি জমে বরফ হয়।",
+        "scores": {
+          "exact_match": 0.0,
+          "normalized_match": 0.0,
+          "language_correct": 1.0,
+          "bengali_script_ratio": 1.0
+        }
+      },
+      {
+        "record_id": "sft-bn:004",
+        "split": "test",
+        "family": "sft-bn",
+        "prediction": "এবংতার।এইএইএইএইএইএইএইএইএইএইএইএইএই",
+        "reference": "পাঁচটি আম থেকে দুটি দিলে তিনটি আম থাকে।",
+        "scores": {
+          "exact_match": 0.0,
+          "normalized_match": 0.0,
+          "language_correct": 1.0,
+          "bengali_script_ratio": 1.0
+        }
+      }
+    ]
+  },
+  "cases": [],
+  "cases_by_category": {}
+}

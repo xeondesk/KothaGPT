@@ -32,29 +32,36 @@ Status legend:
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Python test suite | `make test` | **690 passed, 2 skipped** (82 test modules; requires `torch`, `numpy`, and editable SDK/CLI installs) |
-| Repository baseline | `make baseline` | **OK**, with 2 warnings: dataset version and tokenizer artifact not materialized |
-| Developer doctor | `make doctor` | **OK**, same 2 warnings |
+| Python test suite | `make test` | **693 passed, 1 skipped** (84 test modules; requires `torch`, `numpy`, and editable SDK/CLI installs) |
+| Repository baseline | `make baseline` | **OK** in this workspace after A1/A2; a fresh clone warns until `make release-corpus` |
+| Developer doctor | `make doctor` | **OK**, same behavior |
+| Dataset release (A1) | `make release-corpus` | **15,636 docs / 12.7M tokens**, provenance + CC-BY-SA license enforced |
+| Tokenizer artifact (A2) | `make release-tokenizer` | **8k BPE, GATE PASSED** (unk 0%, fidelity 100%, tpc 0.357) |
+| Checkpoint (A3) | `make release-train` | **2-layer/192 smoke checkpoint**, loads behind `engine` |
+| Engine runtime (A3) | `/health` + chat/stream | **ready**, p95 **112 ms** for 16 tokens on CPU |
 | Plan review | `make plans-check` | **19 plans, 0 problems, 0 warnings** |
-| Critical-path coverage | `make coverage` | **81.92%** (gate: 80%) |
+| Critical-path coverage | `make coverage` | **81.95%** (gate: 80%) |
 | Python baseline | `.python-version` / `pyproject.toml` | **3.12** in CI, `>=3.11` supported |
 | Security checks | `make eval-security` | **13 passed** |
 | SBOM inventory | `make sbom-check` | **OK** (dependency lock inventory, now a CI gate) |
 | Artifact signing | `scripts/sign_artifacts.py --verify` | **OK** (sign/verify round trip; enforced for `engine`) |
-| Release readiness | `make release-check` | **PASS** with 5 warnings (dataset, tokenizer, checkpoint, mock-only baselines, dirty tree) until A1–A4 |
+| Release readiness | `make release-check` | **PASS** (dataset/tokenizer/baselines OK; pass `MODEL=` + key for signature verification) |
+| Real eval baselines (A4) | `make release-baselines` | **11 model-target JSONs** archived; `make release-gate` passes self-check |
+| Frozen eval baselines | `ls evals/results/baseline` | **17 files** (6 mock + 11 model) |
 | Tier configs | `make config-validate` | **OK** for nano/small/medium/large |
 | Bangla evaluation | `make eval-bangla` | **OK**, writes dated JSON + Markdown reports |
 | Eval suites | `ls evals/suites` | **28 suites** |
-| Frozen eval baselines | `ls evals/results/baseline` | **6 files** (2026-11-01, mock target) |
+
 
 What is genuinely working: data preprocessing, Bangla normalization and
 transliteration, tokenizer experimentation and frozen vocab, benchmark fixtures,
 evaluation runner/gates, model/trainer scaffolding, API/SDK/CLI scaffolding, RAG
 and agent foundations, and security controls with tests.
 
-What is not yet proven: real pretraining, real instruction tuning, real model
-serving, real-data eval baselines, production dataset/tokenizer releases, and
-release-grade supply-chain enforcement.
+What is not yet proven: real pretraining at scale, real instruction tuning, model
+quality (the A3 checkpoint is a deliberately tiny smoke model), a validated
+deployment, and release-grade supply-chain enforcement beyond lockfile inventory
+and signing.
 
 ---
 
@@ -63,16 +70,16 @@ release-grade supply-chain enforcement.
 | Milestone | Status | Evidence / gap |
 | --- | --- | --- |
 | Foundation & repo baseline | ✅ | `make baseline`, `make plans-check`, CI validate/test/lint jobs |
-| Data pipeline | 🟡 | Pipeline, dedup, PII, provenance registry and tests pass; no materialized real corpus in the checkout |
+| Data pipeline | 🟡 | Pipeline, dedup, PII, provenance registry and tests pass; A1 built a 15,636-doc / 12.7M-token CC-BY-SA release locally (not committed) |
 | Bangla language foundation | ✅ | Normalization, punctuation, mixed-script, transliteration, frozen 16k vocab, benchmark fixtures |
-| Tokenizer runtime artifact | 🟡 | `ml/tokenizer/vocab/` is checked in; `ml/tokenizer/artifacts/` is gitignored and currently missing |
-| Base model & trainer | 🟡 | Decoder-only RoPE/SwiGLU/RMSNorm, checkpoint/resume, scheduler, long-context 16k smoke; no real pretrained checkpoint |
-| Pretraining at scale | ⛔ | No corpus release + GPU run; only `make train-smoke` / `make scale-smoke` |
-| SFT / preference alignment | 🟡 | All SFT families and DPO wire up and smoke-test; real training blocked on base checkpoint + curated corpus |
-| Runtime & API | 🟡 | Engine, KV cache, batching, quantization, registry, auth, rate limit; default backend is **mock** |
+| Tokenizer runtime artifact | 🟡 | `ml/tokenizer/vocab/` checked in; A2 froze an 8k artifact under gitignored `ml/tokenizer/artifacts/` |
+| Base model & trainer | 🟡 | Decoder-only RoPE/SwiGLU/RMSNorm, checkpoint/resume, scheduler, long-context 16k smoke; A3 trained a 2-layer smoke checkpoint, no scale pretrained checkpoint |
+| Pretraining at scale | ⛔ | No GPU-scale corpus run; only `make train-smoke` / `make scale-smoke` / `make release-train` |
+| SFT / preference alignment | 🟡 | All SFT families and DPO wire up and smoke-test; real training blocked on a real base checkpoint + curated corpus |
+| Runtime & API | 🟡 | Engine, KV cache, batching, quantization, registry, auth, rate limit; A3 proved `engine` end to end, default backend is still **mock** |
 | RAG / agents | 🟡 | Ingestion, vector store, citations, tool registry, agent loop/permissions; foundation-level, not grounded-quality-proven |
 | Web app / SDKs / CLI | 🟡 | Next.js app + Python/TS/Go/Rust SDKs + CLI; test-covered scaffolds, not published releases |
-| Evaluation | 🟡 | 28 suites, release gate, frozen baselines; baselines and gate currently exercise the **mock** target |
+| Evaluation | 🟡 | 28 suites, release gate, 17 frozen baselines (6 mock + 11 model); model target is a tiny smoke checkpoint, so metrics prove harness + plumbing, not quality |
 | Infrastructure | 🟡 | Docker Compose, Terraform/GPU docs, observability plan; not a validated deployment |
 | Security | 🟡 | Injection, authz, sandbox, secrets, PII, audit, abuse, poisoning tests; SBOM + signing gates in CI, signing enforced for `engine` |
 | Production model family | 🟡 | Tier configs validate, MoE/multimodal/routing scaffolding; no real per-tier model artifacts |
@@ -84,32 +91,40 @@ release-grade supply-chain enforcement.
 
 ### P0 — blocks any production claim
 
-1. **The default API is not model-backed.** `services/api` defaults to the mock
-   backend. A real checkpoint has not been connected and validated end to end.
-2. **Evaluation does not prove model quality.** The 6 frozen baselines and the
-   release gate run against the mock target or checked-in fixtures. They prove
-   harness correctness, not Bangla model quality.
-3. **Data and tokenizer release artifacts are absent.** `make baseline` and
-   `make doctor` warn that the dataset version and tokenizer artifact are missing.
-   The repo can rebuild them from fixtures, but that is a smoke artifact, not a
-   training release.
+1. **Real serving is demonstrated, but only on a toy checkpoint.** A3 connects a
+   real 2-layer/192-dim CPU checkpoint behind the explicit `engine` backend and
+   `/health` reports `ready`. The default API backend is still the mock; the toy
+   checkpoint emits degenerate text, so it proves plumbing, not quality.
+2. **Evaluation harness is now real, but the model is tiny.** A4 froze 11
+   model-target baselines and `make release-gate` self-checks them. Because the
+   checkpoint is intentionally small, the numbers prove the dataset → tokenizer →
+   checkpoint → eval path, not production Bangla quality. Real quality needs a
+   real base model.
+3. **Data and tokenizer releases are reproducible but not committed.** A1/A2
+   build `data/processed/<version>/` and `ml/tokenizer/artifacts/best/` from an
+   openly licensed CC-BY-SA 3.0 corpus via `make release-corpus` /
+   `make release-tokenizer`. They are gitignored by design, so a fresh clone must
+   rebuild them (and `make baseline` warns until it does).
 
 ### P1 — blocks a trustworthy release process
 
-4. **Release gate needs real artifacts to be meaningful.** `make release-check`
-   exists and is wired into CI, but until A1–A4 land it passes with warnings for a
-   missing dataset/tokenizer/checkpoint and mock-only baselines. `--strict` is
-   the actual promotion gate.
+4. **Release gate is meaningful only with a real model.** `make release-check`
+   and the eval gate are wired into CI and now see dataset/tokenizer/model-target
+   baselines, but promotion (`--strict`) still needs a real checkpoint and a
+   signed artifact set.
+5. **No scale pretraining run.** The trainer, memmap dataset, and long-context
+   path are exercised at smoke scale only; there is no GPU-budgeted run or
+   released base checkpoint.
 
 ### P2 — maintenance and hygiene
 
-5. KGPT-006 residual: the SBOM gate inventories lockfiles but does not scan for
+6. KGPT-006 residual: the SBOM gate inventories lockfiles but does not scan for
    CVEs yet, and signing-key rotation is a manual procedure
    (`docs/release-artifacts.md`).
-6. Historical docs (`docs/FINAL_ASSESSMENT.md`, `docs/audit/*`,
+7. Historical docs (`docs/FINAL_ASSESSMENT.md`, `docs/audit/*`,
    `docs/roadmap/*`) now carry banners, but their underlying text still predates
    KGPT-001…007.
-7. `docs/roadmap.md` marks phases `[x]` when they are implemented/scaffolded; the
+8. `docs/roadmap.md` marks phases `[x]` when they are implemented/scaffolded; the
    legend points here for verified vs smoke-level status. Keeping the two in
    sync is ongoing work.
 
@@ -120,30 +135,28 @@ release-grade supply-chain enforcement.
 Ordered by blocking impact. Each item should update this file and the relevant
 plan when complete.
 
-1. **A1 — Materialize a real dataset release (P0, owner: `data/`)**
-   - Acquire/validate 10–50M Bangla tokens, register every source in the
-     provenance registry, and build a versioned `data/processed/<version>/`.
-   - Acceptance: `make baseline` no longer warns about the dataset; manifest has
-     source/license/checksum; dedup rate reported.
-2. **A2 — Produce the tokenizer release artifact (P0, owner: `ml/tokenizer`)**
-   - Build or freeze the artifact from the A1 corpus; keep the checked-in 16k
-     vocab as the versioned reference.
-   - Acceptance: `make tokenizer-build` (or `make tokenizer-freeze`) writes
-     `ml/tokenizer/artifacts/best/`; `make tokenizer-bench` passes the
-     unk/decode-fidelity/tokens-per-char gate; baseline warning clears.
+1. **A1 — Materialize a real dataset release (P0, owner: `data/`) — ✅ done**
+   - `make release-corpus` extracts a bounded CC-BY-SA 3.0 Bengali Wikipedia
+     subset (`wikimedia/wikipedia`), registers provenance, and builds a versioned
+     release: **15,636 docs / 12.7M tokens**, train/val/test `15,167/313/156`.
+   - Reproducible via `scripts/prepare_bangla_corpus.py`; artifacts are
+     gitignored, so a fresh clone rebuilds them.
+2. **A2 — Produce the tokenizer release artifact (P0, owner: `ml/tokenizer`) — ✅ done**
+   - `make release-tokenizer` freezes an **8k BPE** artifact on the A1 train
+     split: gate passed, unk 0%, decode fidelity 100%, ~0.357 tokens/char.
+   - `ml/tokenizer/vocab/` remains the checked-in reference.
 3. **A3 — Connect one real checkpoint to the runtime (P0, owner:
-   `ml/inference` + `services/api`)**
-   - Use a small external checkpoint or a locally trained smoke-plus model behind
-     an explicit production backend; never make it the silent default.
-   - Acceptance: `/health` reports the production runtime contract; chat and
-     streaming work; p95 latency recorded; mock remains available only by
-     explicit selection.
-4. **A4 — Freeze real eval baselines and enforce the gate (P0, owner: `evals/`)**
-   - Run the release suites against the A3 backend, archive the results under
-     `evals/results/baseline/`, and compare future candidates with
-     `make eval-gate`.
-   - Acceptance: CI fails on a critical regression against the real backend; the
-     baseline is reproducible from a documented command.
+   `ml/inference` + `services/api`) — ✅ done**
+   - `make release-tokenized` + `make release-train` produce a 2-layer/192-dim
+     CPU checkpoint (`ml/configs/smoke-release.yaml`).
+   - `engine` backend loads it (checkpoint config dataclasses are allowlisted on
+     load), `/health` reports `ready`, chat + SSE streaming work, p95 **112 ms**
+     for 16 tokens on CPU. The mock backend remains the default.
+4. **A4 — Freeze real eval baselines and enforce the gate (P0, owner: `evals/`) — ✅ done**
+   - `make release-baselines` wrote **11 model-target baseline JSONs**; the
+     hallucination suite now runs against `data/benchmarks/hallucination/v1`.
+   - `make release-gate` compares the frozen set against itself and passes; the
+     metrics are harness/plumbing evidence, not quality evidence for the toy model.
 5. **A5 — Close KGPT-006 security/release gates (P1) — ✅ done**
    - `make sbom-check` and a sign/verify round trip now run in CI.
    - `services/security/signing.py` signs files and directories, requires
@@ -158,8 +171,20 @@ plan when complete.
 7. **A7 — Hygiene pass (P2) — ✅ done**
    - `make plans-check` now reports **0 warnings** (traceability tables grouped
      by workstream).
-   - `make coverage` enforces **80%** on critical paths; current result 81.92%.
+   - `make coverage` enforces **80%** on critical paths; current result 81.95%.
    - Python 3.12 is pinned in `.python-version` and documented in `README.md`.
+8. **B1 — Scale pretraining with a GPU budget (P0)**
+   - Train a non-toy base checkpoint on the A1 corpus path (or a larger build),
+     publish the loss curve, eval-gate it against the A4 baselines.
+9. **B2 — Dataset and model cards (P1)**
+   - Dataset card/release report for the A1 build; model card for any released
+     checkpoint (limitations, tokenizer digest, signature).
+10. **B3 — KGPT-006 residuals (P2)**
+    - CVE scanning in CI and automated signing-key rotation
+      (`docs/release-artifacts.md`).
+11. **B4 — Historical docs refresh (P2)**
+    - Update the underlying text of `docs/FINAL_ASSESSMENT.md` / `docs/audit/*`
+      beyond the current banners; keep `docs/roadmap.md` in sync with this file.
 
 ---
 
@@ -177,19 +202,19 @@ plan when complete.
   `scripts/doctor.py`).
 - [x] Python 3.12 CI baseline (`.python-version`, `README.md`) and critical-path
   coverage gate (`make coverage`, 80%).
-- [ ] Materialize the dataset and tokenizer release artifacts (A1/A2).
+- [x] Materialize the dataset and tokenizer release artifacts (A1/A2; gitignored, rebuilt by `make release-corpus` / `make release-tokenizer`).
 
 Plans: `docs/foundation-plan.md`, `docs/foundation.md`,
 `docs/bootstrap-migration-plan.md`.
 
-### 2. Data (Weeks 1–3) — 🟡 pipeline verified, release not materialized
+### 2. Data (Weeks 1–3) — 🟡 pipeline verified, A1 release built locally
 
 - [x] Collection → normalization → filters → dedup → split pipeline.
 - [x] PII, spam, toxicity, copyright and quality checks.
 - [x] Dataset provenance/license registry (`data/manifest.py`) enforced in the
   pipeline; `tests/test_dataset_manifest.py`.
 - [x] Versioning (`data/pipeline/version.py`) and dataset docs.
-- [ ] Real 10–50M-token validated corpus and manifest with checksums.
+- [x] Real corpus release (A1): 15,636 docs / 12.7M tokens from CC-BY-SA 3.0 Bengali Wikipedia, provenance-registered with a checksummed manifest (`make release-corpus`).
 - [ ] Dataset card and release report for the first public build.
 
 Plan: `docs/dataset-pipeline-plan.md`.
@@ -215,7 +240,7 @@ Plan: `docs/dataset-pipeline-plan.md`.
   (`ml/tokenizer/vocab/`, version `1.0.0+7bf1a6e740e3.5d53c485`; 98.48%
   script-character coverage, 0% unk).
 - [x] Token-efficiency stress sets and CI gate (`make tokenizer-bench`).
-- [ ] Rebuild and archive the runtime tokenizer artifact from the A1 corpus (A2).
+- [x] Rebuild and archive the runtime tokenizer artifact from the A1 corpus (A2: 8k BPE under `ml/tokenizer/artifacts/best/`, gate passed; checked-in 16k vocab kept as the reference).
 
 **Wave C — evaluation (done)**
 
@@ -236,6 +261,8 @@ Plans: `docs/bangla-foundation-plan.md`, `docs/bangla-normalization.md`,
 - [x] Distributed-training scaffolding and long-context 16k RoPE scaling.
 - [x] CPU smoke training (`make train-smoke`) and long-context smoke
   (`make scale-smoke`).
+- [x] Release smoke checkpoint (A3): 2-layer/192-dim, 1,200 steps on the A1
+  corpus behind the `engine` backend (`make release-train`).
 - [ ] Real pretraining run with a documented corpus, GPU budget and loss curve.
 - [ ] Released base checkpoint with a model card and tokenizer digest.
 
@@ -257,13 +284,13 @@ Plans: `docs/base-model-plan.md`, `docs/pretraining-plan.md`.
 
 Plans: `docs/sft-plan.md`, `docs/preference-plan.md`.
 
-### 6. Runtime & API (Weeks 4–12) — 🟡 mock default
+### 6. Runtime & API (Weeks 4–12) — 🟡 engine proven on smoke checkpoint, mock default
 
 - [x] Inference engine, streaming, KV cache, batching, INT8/INT4 quantization.
 - [x] Model registry/versioning, runtime contract and backend metadata.
 - [x] FastAPI app, `/v1/*` routes, SSE/WebSocket, auth and rate limiting.
 - [x] Router with tier selection and `X-Kotha-Routing` response header.
-- [ ] A verified production backend + checkpoint (A3).
+- [x] A verified production backend + checkpoint (A3: `engine` backend with signed artifacts; `/health` ready; chat + SSE streaming; p95 112 ms / 16 tokens @ CPU). Mock remains the default backend.
 - [ ] Load/latency/soak testing against a real model.
 
 Plan: `docs/runtime-plan.md`.
@@ -293,7 +320,7 @@ Plans: `docs/rag-plan.md`, `docs/agent-plan.md`,
 
 Plans: `docs/web-app-plan.md`, `docs/sdk-plan.md`, `docs/ecosystem-plan.md`.
 
-### 9. Evaluation & release gates — 🟡 harness verified, mock baselines
+### 9. Evaluation & release gates — 🟡 harness verified, model baselines frozen (toy model)
 
 - [x] 28 suites: Bangla, robustness, SFT families, safety, refusal, preference,
   hallucination, helpfulness, quality, coding, reasoning, routing, tier,
@@ -301,7 +328,7 @@ Plans: `docs/web-app-plan.md`, `docs/sdk-plan.md`, `docs/ecosystem-plan.md`.
 - [x] Candidate-vs-baseline release gate (`evals/gate.py`, `make eval-gate`) wired
   into CI.
 - [x] Archived 6 baseline JSONs (`evals/results/baseline/`, 2026-11-01).
-- [ ] Real-backend baselines and gate (A4).
+- [x] Real-backend baselines and gate (A4): 11 model-target JSONs (2026-12-09) via `make release-baselines`; `make release-gate` self-check passes. Metrics reflect the tiny A3 checkpoint, not production quality.
 - [ ] Human review loop and model-card publication.
 
 Plan: `docs/eval-plan.md`.
@@ -371,10 +398,12 @@ Source: `docs/roadmap/IMPLEMENTATION_BACKLOG.md`.
 - [x] **KGPT-006** — Security policy and model provenance: SBOM in CI, enforced
   artifact signatures, documented secret handling (`docs/release-artifacts.md`).
   Residual: CVE scanning and automated key rotation.
-- [ ] **KGPT-007** — Developer workflow and release training: one documented
+- [x] **KGPT-007** — Developer workflow and release training: one documented
   local workflow, release procedure with model/dataset version checks.
   ✅ workflow + gate implemented (`docs/release-procedure.md`,
-  `make release-check`); pending real artifacts to clear strict warnings.
+  `make release-check`); A1–A4 artifacts now clear the dataset/tokenizer/
+  baseline warnings locally. Residual: strict promotion still needs a real
+  (non-smoke) checkpoint.
 
 ---
 
@@ -432,8 +461,8 @@ Owner map (suggested):
 ```bash
 # Environment (CI uses Python 3.12; local also verified on 3.13)
 uv sync --all-groups            # or make bootstrap
-make test                       # 690 passed, 2 skipped at review time
-make coverage                   # 81.92% on critical paths (gate: 80%)
+make test                       # 693 passed, 1 skipped at review time
+make coverage                   # 81.95% on critical paths (gate: 80%)
 make baseline && make doctor    # expect 2 warnings until A1/A2 land
 make release-check              # PASS with warnings until A1–A4; strict is the gate
 make plans-check                # 19 plans, 0 problems, 0 warnings

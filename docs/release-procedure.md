@@ -57,7 +57,64 @@ runtime contract so a mock deployment is visibly non-production.
 
 ---
 
-## 2. Release gate
+## 2. Build the release smoke artifacts (A1–A4)
+
+These targets produce a **bounded, reproducible smoke-plus stack** from an
+openly licensed corpus. They prove the dataset → tokenizer → checkpoint →
+baseline path end to end; they are not a production model.
+
+Input: one shard of `wikimedia/wikipedia` (`20231101.bn`, CC BY-SA 3.0), capped
+to ~60M characters (~12M tokens). Requires `pyarrow`.
+
+```bash
+# A1: download/extract, register provenance, build a versioned dataset
+make release-corpus            # ~3 min after the 184 MB shard is cached
+make baseline                  # dataset warning should clear
+
+# A2: tokenizer artifact (8k vocab, WS-7 gate)
+make release-tokenizer         # ~1 min; GATE PASSED
+
+# A3: tokenize shards and train the small checkpoint
+make release-tokenized         # ~1 min; data/tokenized/CURRENT
+make release-train             # ~12 min CPU; ml/pretrain/artifacts/kothagpt
+
+# Sign the model + tokenizer before serving through the engine backend
+export KOTHA_ARTIFACT_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+make sign-artifacts ARTIFACTS="ml/pretrain/artifacts/kothagpt ml/tokenizer/artifacts/best"
+
+# A4: freeze non-mock baselines and self-check the gate
+make release-baselines         # writes evals/results/baseline/*-model.json
+make release-gate              # candidate == baseline must pass
+```
+
+Artifacts are intentionally git-ignored (`data/raw`, `data/processed`,
+`data/tokenized`, `ml/tokenizer/artifacts`, `ml/pretrain/artifacts`). Only the
+small baseline JSON files under `evals/results/baseline/` are committed.
+
+Defaults can be overridden, e.g. `RELEASE_CORPUS_CHARS`, `TOKENIZER_VOCAB`,
+`TOKENIZER_STRIDE`, `DEVICE`, `EVAL_MAX_NEW_TOKENS`. A bounded 2-layer/192-dim
+checkpoint is expected to score poorly on quality metrics; it exists to exercise
+the production runtime and the regression gate, not to ship.
+
+The equivalent manual steps (for a different corpus) are:
+
+```bash
+python scripts/prepare_bangla_corpus.py --parquet <shard> --target-chars 60000000
+python -m data.pipeline.cli run --raw-dir data/raw --version-label <label> \
+  --min-chars 200 --min-words 30 --require-license \
+  --license-map data/raw/.licenses-wikipedia-bn.json --pii-mode drop
+python -m ml.tokenizer.cli freeze --corpus data/processed/$(cat data/processed/CURRENT)/train \
+  --algorithm bpe --vocab-size 8000 --min-frequency 2 --sample-stride 10 --gate --out ml/tokenizer
+python -m ml.tokenize_shards --corpus data/processed/$(cat data/processed/CURRENT) \
+  --tokenizer ml/tokenizer/artifacts/best --block-size 512 --out data/tokenized --force
+python -m ml.trainer.cli run --config ml/configs/smoke-release.yaml \
+  --out ml/pretrain/artifacts/kothagpt --device cpu
+make release-baselines && make release-gate
+```
+
+---
+
+## 3. Release gate
 
 Run the gate from a clean working tree on the candidate commit:
 
@@ -127,7 +184,7 @@ CI runs `release-eval-gate` (KGPT-004); it fails on a critical regression.
 
 ---
 
-## 3. Promotion checklist
+## 4. Promotion checklist
 
 - [ ] `make test` and `make coverage` pass.
 - [ ] `make release-check-strict` passes with `MODEL`/`TOKENIZER` set.
@@ -144,7 +201,7 @@ build or an unsigned artifact.
 
 ---
 
-## 4. Failure modes
+## 5. Failure modes
 
 | Symptom | Meaning | Action |
 | --- | --- | --- |

@@ -106,6 +106,18 @@ def test_directory_manifest_round_trip(tmp_path):
     assert verify_artifact(artifact) is False
 
 
+def test_file_inside_signed_directory_verifies(tmp_path):
+    artifact = tmp_path / "model"
+    artifact.mkdir()
+    weights = artifact / "tokenizer.json"
+    weights.write_text("{}", encoding="utf-8")
+    sign_artifact(artifact)
+
+    assert verify_artifact(weights) is True
+    weights.write_text('{"tampered": true}', encoding="utf-8")
+    assert verify_artifact(weights) is False
+
+
 def test_directory_manifest_detects_added_file(tmp_path):
     artifact = tmp_path / "model"
     artifact.mkdir()

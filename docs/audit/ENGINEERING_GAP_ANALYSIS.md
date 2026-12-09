@@ -8,6 +8,11 @@
 
 KothaGPT contains substantial implementation work in data preprocessing, tokenizer experimentation, evaluation, and API scaffolding. However, multiple engineering issues still block a clean progression to production. The biggest problem is not a total lack of work; it is the gap between documented ambition and actual end-to-end integration, packaging discipline, and verification.
 
+## Current status (2026-12-09)
+
+- **Addressed:** KG-001 (root `pyproject.toml` + baseline), KG-002 (runtime contract; `engine` serves a real toy checkpoint when explicitly selected, mock still default), KG-003 (backend states labeled in health/runtime), KG-004 (dataset manifest/registry + enforced provenance/license in pipeline), KG-005 (model registry/checkpoint metadata/signing path; real promoted model still pending), KG-006 (release gate + frozen baselines; strict promotion needs a real model), KG-007 partially (SBOM in CI, artifact signing/verification/key-rotation support; CVE scan added; operational secret rotation still external).
+- **Still open:** production-grade model quality/pretraining (B1 smoke-scale only), default runtime remains mock, dataset/tokenizer release artifacts are reproducible but gitignored, and deployment/operational hardening remains unvalidated. See `TODO.md` for the source of truth.
+
 ## Gap inventory
 
 | Gap ID | Component / File | Current behavior | Evidence | Expected behavior | Impact | Priority |

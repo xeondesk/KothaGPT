@@ -2,6 +2,13 @@
 
 > **Historical snapshot** (pre-KGPT-001…007, November 2026). Some findings are
 > now addressed; see `TODO.md` for current verified status and open work.
+>
+> Superseded since this snapshot: a real dataset release exists (A1,
+> `docs/dataset-card.md`), a tokenizer artifact is frozen from it (A2), a real
+> checkpoint is served behind the explicit `engine` backend (A3), and
+> model-target eval baselines are frozen (A4). The default API backend is
+> still the mock, and model quality remains unproven — see the B-series in
+> `TODO.md`.
 
 ## 1. What is KothaGPT actually capable of today?
 

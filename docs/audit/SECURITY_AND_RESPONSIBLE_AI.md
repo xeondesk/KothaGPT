@@ -1,5 +1,10 @@
 # Security and Responsible AI Audit
 
+> **Historical snapshot** (November 2026). Some findings are now addressed (SBOM
+> gate in CI, artifact signing/verification enforced for the `engine` backend,
+> key-rotation support, runtime contract labels). See `TODO.md` and
+> `docs/release-artifacts.md` for the current state.
+
 ## Scope
 
 This audit reviews the repository’s current security and responsible-AI posture based on the actual code, tests, and configuration. It does not claim a complete threat model for all operations, but it identifies the parts that are already implemented and the areas that still require formal controls.
@@ -12,31 +17,25 @@ This audit reviews the repository’s current security and responsible-AI postur
 - `.env.example` explicitly warns not to commit secrets and defines a separate configuration surface for runtime secrets.
 - The repo includes tests for abuse detection, sandbox escape prevention, PII defense, and tool authorization.
 
-## Immediate security findings
+## Immediate security findings (2026-11 snapshot; status noted)
 
-### 1. Default runtime is not a production model path
+### 1. Default runtime is not a production model path — **partially addressed**
 
-The default API backend is `mock` and the optional `hf` backend falls back to canned output when dependencies are missing. This is useful for CI and prototyping, but it means the default server is not a production inference server.
+The default API backend is still `mock`. Backends are now explicitly labeled by runtime contract (`mock`/`example`/`production`), `/health` reports runtime state, and the `engine` backend serves a real (toy) checkpoint when explicitly selected and verified. Mock must not be treated as production inference.
 
-- Evidence: `services/api/app.py`, `services/api/quickstart.md`, `tests/test_api.py`
-- Risk: Operators may incorrectly assume a real model is serving production traffic when the default is a mock implementation.
-- Recommendation: Document backend states explicitly and refuse mislabeling any mock runtime as production inference.
+- Evidence: `services/api/app.py`, `services/api/core/runtime_contract.py`, `services/api/quickstart.md`, `tests/test_api.py`
 
-### 2. Model loading must remain tightly controlled
+### 2. Model loading must remain tightly controlled — **partially addressed**
 
-The repo has a backend selection system and external model support (`KOTHAGPT_EXAMPLE_MODEL`). This is a reasonable prototype pattern, but it needs a security policy around model provenance and validation.
+Artifact signing/verification exists (`services/security/signing.py`, file + directory manifests, HMAC-SHA256, fail-closed). The `engine` backend verifies model/tokenizer signatures by default; keys support rotation via `KOTHA_ARTIFACT_KEYS`. Residual: CVE scanning/SBOM depth and full supply-chain provenance for external model sources.
 
-- Evidence: `.env.example`, `services/api/core/example_backend.py`, `services/api/app.py`
-- Risk: External model loading can introduce unsafe code paths if trust boundaries are not enforced.
-- Recommendation: Require checksum verification, allowlisted model sources, and signed metadata before production use.
+- Evidence: `services/security/signing.py`, `docs/release-artifacts.md`, `.github/workflows/ci.yml`
 
-### 3. Secret handling is configured, but not yet production-hardened
+### 3. Secret handling is configured, but not yet production-hardened — **open (operational)**
 
-The repo defines environment variables for database, Redis, S3, JWT, and HF tokens, but there is no evidence of a centrally managed secret store or release gating around secret rotation.
+Environment variables are documented and signing rejects weak/placeholder keys, but secret storage/rotation remains an operational deployment concern (no in-repo secret manager integration).
 
-- Evidence: `.env.example`
-- Risk: Local or staging drift can expose tokens and credentials.
-- Recommendation: Add secret management and rotation documentation before moving beyond local development.
+- Evidence: `.env.example`, `docs/release-artifacts.md`
 
 ## Longer-term responsible AI improvements
 

@@ -82,6 +82,11 @@ release-train: | $(VENV)
 	$(PYTHON) -m ml.trainer.cli run --config ml/configs/smoke-release.yaml \
 		--out ml/pretrain/artifacts/kothagpt --device $(DEVICE)
 
+# B1: scale checkpoint (6L/384, 3000 steps on the A1 corpus; ~2h on CPU).
+release-train-scale: | $(VENV)
+	$(PYTHON) -m ml.trainer.cli run --config ml/configs/scale-release.yaml \
+		--out ml/pretrain/artifacts/kothagpt-scale --device $(DEVICE)
+
 # A4: freeze real (non-mock) baselines against the smoke checkpoint.
 release-baselines: | $(VENV)
 	$(PYTHON) -m evals.run --suite evals/suites/bangla.yaml --split all --target model \
@@ -581,7 +586,7 @@ sdk-build:
 
 # --- Security -----------------------------------------------------------
 
-.PHONY: secrets-scan encrypt-inventory sbom-check eval-security redteam-drill sign-artifacts verify-artifacts
+.PHONY: secrets-scan encrypt-inventory sbom-check cve-check eval-security redteam-drill sign-artifacts verify-artifacts
 
 secrets-scan: | $(VENV)
 	$(PYTHON) -c "import pathlib; from services.security.secrets import scan_for_secrets; hits=[]; [hits.extend(scan_for_secrets(p.read_text(errors='ignore'))) for p in pathlib.Path('.').rglob('*.py') if '.venv' not in str(p) and 'tests/' not in str(p) and '.git' not in str(p)]; print('secrets-scan', 'FAIL' if hits else 'OK')"
@@ -600,6 +605,12 @@ encrypt-inventory: | $(VENV)
 
 sbom-check: | $(VENV)
 	$(PYTHON) scripts/sbom.py
+
+# KGPT-006 residual: CVE scanning over the venv (pip-audit; installs the
+# pinned auditor into the venv on first use). Fails on any known vulnerability.
+cve-check: | $(VENV)
+	@$(PYTHON) -c "import pip_audit" 2>/dev/null || $(PYTHON) -m pip install -q "pip-audit==2.10.1"
+	$(PYTHON) -m pip_audit
 
 eval-security: | $(VENV)
 	$(PYTHON) -m pytest tests/test_security_injection.py tests/test_tool_authz.py tests/test_secrets.py tests/test_pii_guard.py tests/test_audit.py -q

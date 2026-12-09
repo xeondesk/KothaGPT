@@ -1,5 +1,10 @@
 # Repository Inventory
 
+> **Historical snapshot** (November 2026, pre-KGPT-001…007). Several items below
+> are now addressed (root `pyproject.toml` packaging/console scripts, runtime
+> contract, dataset registry, release gate). See `TODO.md` for current verified
+> status.
+
 ## Scope and method
 
 This inventory is based on direct inspection of the repository, including the root manifests, the `data/` pipeline, the `ml/` stack, the `services/` API, the `evals/` suite, and the test suite under `tests/`.
@@ -101,14 +106,14 @@ The repository uses a Makefile-driven workflow:
 
 There is also a GitHub Actions pipeline in `.github/workflows/ci.yml` validating fixtures, tokenizer artifacts, evaluation suites, bootstrapping, and unit tests.
 
-## 7. Known operational limitations
+## 7. Known operational limitations (2026-11 snapshot; see `TODO.md` for current state)
 
-- There is no single root Python packaging file that binds all modules into one installable package.
-- The training stack is documented more completely than it is operationally proven end-to-end.
-- The default API backend is a mock backend, not a real model-backed runtime.
-- Dataset corpus sources are expected to be downloaded externally under `data/raw/`; no curated private/public dataset is shipped in the repo.
+- ~~There is no single root Python packaging file~~ **Addressed:** root `pyproject.toml` now defines the Python package/console scripts; install is validated by `make baseline`/CI.
+- The training stack is documented more completely than it is operationally proven end-to-end. **Partially addressed:** smoke-scale A3/B1 checkpoints run end to end; no GPU-budgeted, quality-proven base model yet.
+- The default API backend is a mock backend, not a real model-backed runtime. **Still true by default:** the `engine` backend serves a real (toy) checkpoint when explicitly selected; mock remains default.
+- Dataset corpus sources are expected to be downloaded externally under `data/raw/`; no curated private/public dataset is shipped in the repo. **Partially addressed:** A1 builds a reproducible CC-BY-SA release (`make release-corpus`), but artifacts are gitignored and rebuilt locally.
 - Large model weights and benchmarks are intentionally not committed, which is good for storage hygiene but makes reproducibility dependent on external artifacts.
-- Several plan documents describe work as “done,” while the codebase still indicates a mostly scaffolded architecture; this makes project maturity harder to assess without a verified baseline.
+- Several plan documents describe work as “done,” while the codebase still indicates a mostly scaffolded architecture; this makes project maturity harder to assess without a verified baseline. **Partially addressed:** `TODO.md`/roadmap/checklist now distinguish verified vs scaffolded vs blocked.
 
 ## 8. Bottom line
 

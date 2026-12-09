@@ -173,18 +173,25 @@ plan when complete.
      by workstream).
    - `make coverage` enforces **80%** on critical paths; current result 81.95%.
    - Python 3.12 is pinned in `.python-version` and documented in `README.md`.
-8. **B1 — Scale pretraining with a GPU budget (P0)**
-   - Train a non-toy base checkpoint on the A1 corpus path (or a larger build),
-     publish the loss curve, eval-gate it against the A4 baselines.
-9. **B2 — Dataset and model cards (P1)**
-   - Dataset card/release report for the A1 build; model card for any released
-     checkpoint (limitations, tokenizer digest, signature).
-10. **B3 — KGPT-006 residuals (P2)**
-    - CVE scanning in CI and automated signing-key rotation
-      (`docs/release-artifacts.md`).
-11. **B4 — Historical docs refresh (P2)**
-    - Update the underlying text of `docs/FINAL_ASSESSMENT.md` / `docs/audit/*`
-      beyond the current banners; keep `docs/roadmap.md` in sync with this file.
+8. **B1 — Scale pretraining (P0) — 🔄 in progress**
+   - 6L/384 checkpoint, 3,000 steps on the A1 corpus (CPU,
+     `ml/configs/scale-release.yaml`, `make release-train-scale`), resumed from
+     `step-0002000.pt` after an interrupted earlier attempt and currently
+     running to completion. Loss curve and A4-baseline gate deltas will be
+     published in `docs/training-runs/b1-scale-2026-12-09.md` on completion. A
+     GPU-budgeted run remains future work.
+9. **B2 — Dataset and model cards (P1) — 🟡 in progress**
+   - Dataset card done (`docs/dataset-card.md`). Model card drafted
+     (`docs/model-card.md`); metrics fill in when B1 completes.
+10. **B3 — KGPT-006 residuals (P2) — ✅ done**
+    - `make cve-check` (pip-audit) added and wired into CI after the SBOM
+      gate; local venv cleaned (filelock/setuptools advisories fixed).
+    - Signing-key rotation support: verification accepts previous keys via
+      `KOTHA_ARTIFACT_KEYS` (`services/security/signing.py`); procedure in
+      `docs/release-artifacts.md`.
+11. **B4 — Historical docs refresh (P2) — 🟡 in progress**
+    - `docs/FINAL_ASSESSMENT.md` banner extended with dated superseded-claims
+      pointers. Full underlying-text refresh of `docs/audit/*` remains.
 
 ---
 

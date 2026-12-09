@@ -9,6 +9,11 @@ sidecar, a tampered file, a missing file, or an extra file.
 The signing key comes from ``KOTHA_ARTIFACT_KEY`` (hex, ``base64:...``, or a
 raw passphrase) and must be at least 16 bytes. Explicit ``key=`` arguments are
 still supported for tests and tooling, but weak/default test keys are rejected.
+
+Key rotation: signing always uses the primary key. Verification additionally
+accepts the comma-separated previous keys in ``KOTHA_ARTIFACT_KEYS``, so a key
+can be rotated (set a new primary, keep the old key listed, re-sign artifacts,
+then drop the old key) without a verification gap.
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ import string
 from pathlib import Path
 
 KEY_ENV = "KOTHA_ARTIFACT_KEY"
+KEYS_ENV = "KOTHA_ARTIFACT_KEYS"
 MIN_KEY_BYTES = 16
 MANIFEST_NAME = "artifact-manifest.json"
 SIGNATURE_SUFFIX = ".sig"
@@ -156,14 +162,34 @@ def sign_artifact(path: str | Path, key: bytes | str | None = None) -> str:
     return _sign_file(target, resolved_key)
 
 
+def _verification_keys(key: bytes | str | None = None) -> list[bytes]:
+    """Keys accepted for verification: the explicit/primary key, plus any
+    previous keys listed in ``KOTHA_ARTIFACT_KEYS`` (rotation window).
+
+    An explicit ``key=`` argument bypasses the environment entirely (tests and
+    tooling). Malformed previous keys fail closed via :class:`SigningKeyError`.
+    """
+    if key is not None:
+        return [resolve_signing_key(key)]
+    keys = [resolve_signing_key(None)]
+    raw_previous = os.getenv(KEYS_ENV, "")
+    for part in raw_previous.split(","):
+        part = part.strip()
+        if part:
+            keys.append(resolve_signing_key(part))
+    return keys
+
+
 def verify_artifact(path: str | Path, key: bytes | str | None = None) -> bool:
     """Return ``True`` only when the artifact and its signature are intact."""
     try:
-        resolved_key = resolve_signing_key(key)
+        keys = _verification_keys(key)
     except SigningKeyError:
         return False
+    return any(_verify_with_key(Path(path), candidate) for candidate in keys)
 
-    target = Path(path)
+
+def _verify_with_key(target: Path, resolved_key: bytes) -> bool:
     if not target.exists():
         return False
     if target.is_dir():
@@ -184,23 +210,24 @@ def verify_artifact(path: str | Path, key: bytes | str | None = None) -> bool:
     # containing directory has a valid signed manifest.
     parent = target.parent
     if (parent / MANIFEST_NAME).is_file():
-        return verify_artifact(parent, key=resolved_key)
+        return _verify_with_key(parent, resolved_key)
     return False
 
 
 def require_verified_artifact(path: str | Path, key: bytes | str | None = None) -> None:
     """Raise :class:`ArtifactVerificationError` unless ``path`` verifies."""
     try:
-        resolved_key = resolve_signing_key(key)
+        keys = _verification_keys(key)
     except SigningKeyError as exc:
         raise ArtifactVerificationError(str(exc)) from exc
-    if not verify_artifact(path, key=resolved_key):
+    if not any(_verify_with_key(Path(path), candidate) for candidate in keys):
         raise ArtifactVerificationError(
             f"artifact signature verification failed or is missing: {Path(path)}"
         )
 
 
 __all__ = [
+    "KEYS_ENV",
     "KEY_ENV",
     "MANIFEST_NAME",
     "MIN_KEY_BYTES",

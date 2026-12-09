@@ -38,8 +38,24 @@ formats:
 
 The signer rejects missing keys, keys shorter than 16 bytes, and common
 placeholders such as `test-key`. Use a different key per environment
-(dev/staging/prod), and rotate by re-signing the release with the new key and
-retiring the old key only after all serving instances have the new one.
+(dev/staging/prod).
+
+### Key rotation (`KOTHA_ARTIFACT_KEYS`)
+
+Signing always uses the primary `KOTHA_ARTIFACT_KEY`. Verification also
+accepts the comma-separated previous keys in `KOTHA_ARTIFACT_KEYS`, which
+makes rotation gap-free:
+
+1. Generate a new primary key and deploy it as `KOTHA_ARTIFACT_KEY` on the
+   signer; put the outgoing key in `KOTHA_ARTIFACT_KEYS` on every verifier
+   (CI, serving instances).
+2. Re-sign the release artifacts with the new primary (`make sign-artifacts`).
+3. Verify (`make verify-artifacts`) — during the window, artifacts signed
+   with either key verify.
+4. Remove the old key from `KOTHA_ARTIFACT_KEYS` once no artifact needs it.
+
+Malformed previous keys fail closed (verification returns false) rather than
+being silently ignored.
 
 Never commit `.env`, key files, or real model weights. Use a CI/deployment
 secret, not a repository variable.

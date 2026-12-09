@@ -22,6 +22,8 @@ jobs:
           pip install -r services/api/requirements.txt ruff fakeredis
       - name: WS-12 SBOM gate
         run: make sbom-check
+      - name: CVE scan (pip-audit)
+        run: make cve-check
       - name: WS-13 artifact signing gate
         run: |
           export KOTHA_ARTIFACT_KEY="$(.venv/bin/python -c 'import secrets; print(secrets.token_hex(32))')"

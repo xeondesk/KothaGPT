@@ -118,6 +118,22 @@ def test_file_inside_signed_directory_verifies(tmp_path):
     assert verify_artifact(weights) is False
 
 
+def test_previous_key_verifies_during_rotation(tmp_path, monkeypatch):
+    artifact = tmp_path / "model.bin"
+    artifact.write_bytes(b"rotation-payload")
+    sign_artifact(artifact)  # signed with the fixture primary key
+
+    # Rotate: new primary, old key kept in the previous-keys list.
+    monkeypatch.setenv("KOTHA_ARTIFACT_KEY", "rotated-primary-key-0123456789ab")
+    monkeypatch.setenv("KOTHA_ARTIFACT_KEYS", KEY.decode())
+    assert verify_artifact(artifact) is True
+    require_verified_artifact(artifact)  # must not raise
+
+    # Without the previous key listed, the old signature no longer verifies.
+    monkeypatch.delenv("KOTHA_ARTIFACT_KEYS")
+    assert verify_artifact(artifact) is False
+
+
 def test_directory_manifest_detects_added_file(tmp_path):
     artifact = tmp_path / "model"
     artifact.mkdir()

@@ -92,7 +92,11 @@ def _check_tokenizer(tokenizer: str | None) -> tuple[str, str]:
 
     artifact = REPO_ROOT / "ml" / "tokenizer" / "artifacts" / "best" / "tokenizer.json"
     if not artifact.is_file():
-        return _report("Tokenizer", "WARN", "no built artifact; run 'make tokenizer-build'")
+        return _report(
+            "Tokenizer",
+            "WARN",
+            "no built artifact; run 'make release-tokenizer' (A2) or 'make tokenizer-build'",
+        )
     meta_path = REPO_ROOT / "ml" / "tokenizer" / "vocab" / "vocab-meta.json"
     version = ""
     if meta_path.is_file():

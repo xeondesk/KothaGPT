@@ -1,13 +1,12 @@
 # Repository Inventory
 
-> **Historical snapshot** (November 2026, pre-KGPT-001…007). Several items below
-> are now addressed (root `pyproject.toml` packaging/console scripts, runtime
-> contract, dataset registry, release gate). See `TODO.md` for current verified
-> status.
+> Refreshed: 2026-12-09 (original snapshot: November 2026, pre-KGPT-001…007).
+> This document is now a current-state inventory; for verified/scaffolded/blocked
+> status and open work see `TODO.md` (source of truth).
 
 ## Scope and method
 
-This inventory is based on direct inspection of the repository, including the root manifests, the `data/` pipeline, the `ml/` stack, the `services/` API, the `evals/` suite, and the test suite under `tests/`.
+This inventory is based on direct inspection of the repository, including the root manifests, the `data/` pipeline, the `ml/` stack, the `services/` API, the `evals/` suite, and the test suite under `tests/`. Status notes reflect the KGPT-001…007 work completed by 2026-12-09.
 
 ## 1. Project overview
 
@@ -15,8 +14,9 @@ KothaGPT is a monorepo for a Bangla-first conversational AI platform. The projec
 
 Evidence:
 - Root `README.md` describes the stack as dataset → tokenizer → pretraining → instruction tuning → evaluation → inference → RAG → agents → SDKs → platform.
-- `docs/foundation.md` describes the project as a Bangla-first, bilingual `bn+en` plan with tentative decisions still under review.
-- `Makefile` includes data validation, tokenizer training, training smoke checks, and benchmark commands, indicating active development work rather than a static demo-only repo.
+- `docs/foundation.md` records the Bangla-first, bilingual `bn+en` product direction and MVP scope.
+- `Makefile` includes data/tokenizer/training/eval/release targets, indicating active development work rather than a static demo-only repo.
+- `TODO.md` tracks verified vs scaffolded vs blocked status per milestone.
 
 ## 2. Architecture summary
 
@@ -49,27 +49,34 @@ The repository is organized into several functional layers:
 - `data/pipeline/normalize.py`: Unicode and HTML/text normalization logic.
 - `data/pipeline/quality.py`: Bangla detection, PII detection, spam/toxicity filters.
 - `data/pipeline/dedup.py`, `split.py`, `version.py`, `io.py`: deduplication, data splitting, versioning, and shard export.
-- `data/raw/.licenses.json`: explicit license metadata pattern for a source corpus.
+- `data/manifest.py`: provenance/license registry (KGPT-003); the pipeline enforces registered licenses and records provenance.
+- `scripts/prepare_bangla_corpus.py`: reproducible A1 corpus extraction (CC-BY-SA Bengali Wikipedia) feeding `make release-corpus`.
+- `data/raw/.licenses.json`: per-source license metadata pattern.
 
 ### Model and tokenizer
 - `ml/models/config.py`: `ModelConfig`, `TrainingConfig`, and `DataConfig` dataclasses.
 - `ml/models/layers.py`: decoder-transformer implementation with RMSNorm, RoPE, SwiGLU, and attention blocks.
 - `ml/tokenizer/README.md`: custom Bangla tokenizer training with BPE, Unigram, and WordPiece implementations.
+- `ml/tokenizer/cli.py`: tokenizer freeze/release workflow (A2, `make release-tokenizer`).
 - `ml/tokenize_shards.py`: pre-tokenization utility for block shards.
-- `ml/inference/`: batching, engine, KV cache, loader, registry, router; these exist as implementation scaffolding.
+- `ml/inference/`: batching, engine, KV cache, loader, registry, router; the `engine` backend serves a real (toy) checkpoint when explicitly selected (A3), mock remains default.
 
 ### Training and evaluation
-- `Makefile`: commands for data validation, tokenizer build, smoke training, SFT, benchmarking, and safety evaluation.
-- `evals/run.py`: evaluation runner for benchmark suites.
+- `Makefile`: commands for data/tokenizer release, smoke/scale training, SFT, benchmarking, security, and release gates.
+- `ml/trainer/`: training loop, checkpoint/resume, scheduler, memmap dataset, distributed scaffolding.
+- `ml/configs/smoke-release.yaml`, `ml/configs/scale-release.yaml`: A3 smoke and B1 scale-engagement configs.
+- `evals/run.py`: evaluation runner for benchmark suites (mock and real `model` target).
+- `evals/gate.py`: candidate-vs-baseline release gate (KGPT-006/A4, wired into CI).
 - `evals/metrics.py`: metrics such as exact match, ROUGE, language detection, hallucination coverage proxies.
-- `evals/suites/`: multiple YAML suites for Bangla, safety, refusal, preference, and SFT families.
-- `evals/results/`: report artifacts in JSON and Markdown.
+- `evals/suites/`: YAML suites for Bangla, robustness, safety, refusal, preference, SFT families, hallucination, etc.
+- `evals/results/`: report artifacts in JSON and Markdown; frozen baselines under `evals/results/baseline/`.
 
 ### Services and API
-- `services/api/app.py`: FastAPI app with mock, canned, and Hugging Face example backends.
+- `services/api/app.py`: FastAPI app with `mock`, `canned`, `hf`, and `engine` backends.
+- `services/api/core/runtime_contract.py`: runtime/backend contract and `/health`/`/v1/models/runtime` metadata (KGPT-002).
 - `services/api/quickstart.md`: developer quickstart for the prototype API.
 - `services/api/api/auth.py`: bearer-token auth enforcement via env variables.
-- `services/security/`: injection sanitization and security utilities.
+- `services/security/`: injection sanitization, authz, secrets vault/redaction, audit, abuse/poisoning detection, artifact signing/verification.
 - `services/gateway`, `services/inference`, `services/rag`, `services/agents`: service boundaries exist but are not yet unified into one production deployment model.
 
 ### SDKs and clients
@@ -84,12 +91,13 @@ Verified implemented features include:
 - Bangla text normalization utilities and punctuation handling.
 - Mixed-script detection and spacing rules.
 - Transliteration between Latin and Bangla script.
-- Data pipeline validation for language, length, PII, spam, toxic content, deduplication, and splitting.
-- A custom decoder-style model definition.
-- A tokenizer framework with BPE / Unigram / WordPiece experiments.
-- A FastAPI prototype with mock, canned, and Hugging Face example backends.
-- Evaluation harnesses and benchmark suites for Bangla quality, hallucination, safety, refusal, and SFT.
-- Security checks for injection and output leakage.
+- Data pipeline validation for language, length, PII, spam, toxic content, deduplication, splitting, and versioned release builds.
+- Dataset provenance/license registry and enforced pipeline registration (KGPT-003).
+- A custom decoder-style model definition (RoPE/SwiGLU/RMSNorm) and training loop with checkpoint/resume.
+- A tokenizer framework with BPE / Unigram / WordPiece experiments and a frozen release-artifact workflow (A2).
+- A FastAPI prototype with mock/canned/HF/engine backends and an explicit runtime contract/health surface (KGPT-002).
+- Evaluation harnesses and benchmark suites, frozen baselines, and a candidate-vs-baseline release gate (KGPT-004/A4).
+- Security checks for injection, output leakage, authz/sandbox, PII, audit/abuse; SBOM/CVE checks and artifact signing/verification in CI (KGPT-006).
 
 ## 6. Development workflow
 
@@ -106,15 +114,14 @@ The repository uses a Makefile-driven workflow:
 
 There is also a GitHub Actions pipeline in `.github/workflows/ci.yml` validating fixtures, tokenizer artifacts, evaluation suites, bootstrapping, and unit tests.
 
-## 7. Known operational limitations (2026-11 snapshot; see `TODO.md` for current state)
+## 7. Known operational limitations (2026-12-09)
 
-- ~~There is no single root Python packaging file~~ **Addressed:** root `pyproject.toml` now defines the Python package/console scripts; install is validated by `make baseline`/CI.
-- The training stack is documented more completely than it is operationally proven end-to-end. **Partially addressed:** smoke-scale A3/B1 checkpoints run end to end; no GPU-budgeted, quality-proven base model yet.
-- The default API backend is a mock backend, not a real model-backed runtime. **Still true by default:** the `engine` backend serves a real (toy) checkpoint when explicitly selected; mock remains default.
-- Dataset corpus sources are expected to be downloaded externally under `data/raw/`; no curated private/public dataset is shipped in the repo. **Partially addressed:** A1 builds a reproducible CC-BY-SA release (`make release-corpus`), but artifacts are gitignored and rebuilt locally.
-- Large model weights and benchmarks are intentionally not committed, which is good for storage hygiene but makes reproducibility dependent on external artifacts.
-- Several plan documents describe work as “done,” while the codebase still indicates a mostly scaffolded architecture; this makes project maturity harder to assess without a verified baseline. **Partially addressed:** `TODO.md`/roadmap/checklist now distinguish verified vs scaffolded vs blocked.
+- The training stack is smoke-scale proven, not quality-proven. A3/B1 checkpoints run end to end, but there is no GPU-budgeted, quality-proven base model yet (B1 in progress).
+- The default API backend is still `mock`. The `engine` backend serves a real (toy) checkpoint when explicitly selected and verified; mock must not be treated as production inference.
+- Dataset/tokenizer release artifacts are reproducible (`make release-corpus` / `make release-tokenizer`) but gitignored; a fresh clone rebuilds them.
+- Large model weights and private datasets are intentionally not committed, so reproducibility depends on rebuilding or supplying release artifacts.
+- Production deployment/ops hardening (autoscaling, tracing, validated serving, secret rotation) remains unvalidated.
 
 ## 8. Bottom line
 
-KothaGPT is a strong engineering scaffold with real dataset, tokenizer, evaluation, and prototyping work already in place. It is not yet a fully integrated, production-grade Bangla AI platform. The repository most closely resembles an active research-and-early-product monorepo with a sound direction, but with implementation gaps still separating it from stable deployment.
+KothaGPT is a strong engineering scaffold with real dataset, tokenizer, training, evaluation, and runtime plumbing already in place. It is not yet a fully integrated, production-grade Bangla AI platform: the end-to-end path is proven at smoke scale, but model quality, default production serving, and operational hardening remain open. See `TODO.md` for the authoritative status and next actions.

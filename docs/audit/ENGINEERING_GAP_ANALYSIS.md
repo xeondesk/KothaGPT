@@ -1,17 +1,32 @@
 # Engineering Gap Analysis
 
-> **Historical snapshot** (pre-KGPT-001…007, November 2026). Several gaps are
-> now addressed (root `pyproject.toml`, runtime contract, dataset registry,
-> release gate); see `TODO.md` for current verified status.
+> Refreshed: 2026-12-09 (original snapshot: November 2026, pre-KGPT-001…007).
+> The table below keeps the original gap IDs for traceability and records their
+> current disposition. For verified/scaffolded/blocked status see `TODO.md`.
 
 ## Summary
 
-KothaGPT contains substantial implementation work in data preprocessing, tokenizer experimentation, evaluation, and API scaffolding. However, multiple engineering issues still block a clean progression to production. The biggest problem is not a total lack of work; it is the gap between documented ambition and actual end-to-end integration, packaging discipline, and verification.
+KothaGPT contains substantial implementation work across data, tokenization, training, evaluation, API/runtime, and security scaffolding. The end-to-end path (dataset → tokenizer → checkpoint → engine → eval gate) is now proven at smoke scale (A1–A4, B1 in progress), but the project is still not a production-grade Bangla model/platform: the default runtime is mock, released artifacts are gitignored/rebuilt, and there is no quality-proven base model or validated deployment.
 
 ## Current status (2026-12-09)
 
 - **Addressed:** KG-001 (root `pyproject.toml` + baseline), KG-002 (runtime contract; `engine` serves a real toy checkpoint when explicitly selected, mock still default), KG-003 (backend states labeled in health/runtime), KG-004 (dataset manifest/registry + enforced provenance/license in pipeline), KG-005 (model registry/checkpoint metadata/signing path; real promoted model still pending), KG-006 (release gate + frozen baselines; strict promotion needs a real model), KG-007 partially (SBOM in CI, artifact signing/verification/key-rotation support; CVE scan added; operational secret rotation still external).
 - **Still open:** production-grade model quality/pretraining (B1 smoke-scale only), default runtime remains mock, dataset/tokenizer release artifacts are reproducible but gitignored, and deployment/operational hardening remains unvalidated. See `TODO.md` for the source of truth.
+
+## Gap disposition (2026-12-09)
+
+| Gap ID | Disposition | Notes |
+| --- | --- | --- |
+| KG-001 | Addressed | Root `pyproject.toml`, console scripts, `make baseline`/CI install path. |
+| KG-002 | Partially addressed | `engine` serves a verified toy checkpoint when explicitly selected; default backend remains `mock`. |
+| KG-003 | Addressed | Runtime contract labels backends; `/health` reports state/capabilities. |
+| KG-004 | Addressed | `data/manifest.py` registry + enforced provenance/license in pipeline; A1 release built locally. |
+| KG-005 | Partially addressed | Checkpoint metadata/signing/registry path exists; no real promoted model artifact. |
+| KG-006 | Partially addressed | `evals/gate.py` + frozen baselines wired into CI; strict promotion needs a real model. |
+| KG-007 | Partially addressed | SBOM + CVE check + artifact signing/verification/key rotation in CI/docs; operational secret rotation external. |
+| KG-008 | Partially addressed | TODO/roadmap/foundation now separate verified/scaffolded/blocked; historical docs carry banners/refresh notes. |
+| KG-009 | Open | No centralized cross-service config schema enforcement beyond existing settings/model config. |
+| KG-010 | Open (by policy) | Multi-language SDK/app scaffolds exist; core supported surface is intentionally narrow until runtime/model quality is proven. |
 
 ## Gap inventory
 
@@ -35,18 +50,10 @@ KothaGPT contains substantial implementation work in data preprocessing, tokeniz
 3. Strong component-level work exists, but the project still lacks a single canonical production baseline.
 4. The repo is designed for experimentation, but not all release-grade boundaries and operational controls are enforced.
 
-## Recommended solution
+## Recommended next steps (current)
 
-1. Establish a single verified baseline for install, tests, data, and tokenizer output.
-2. Define a stable model runtime contract and a clear default backend.
-3. Publish a dataset registry and model registry with metadata, checksums, and provenance.
-4. Convert evaluation plans into release gate requirements.
-5. Separate supported, experimental, and aspirational features in documentation and tooling.
-
-## Acceptable outcomes
-
-- One root-level installation path works on clean machines.
-- The API defaults are intentional and documented.
-- Data and model releases are versioned and reproducible.
-- Benchmark results are compared against fixed baselines.
-- Security and dependency controls are visible, enforceable, and reviewed.
+1. Finish B1 scale run and record honest loss/eval deltas (no quality claim without evidence).
+2. Run a GPU-budgeted pretraining/SFT on a representative corpus; promote only via signed artifacts + release gate.
+3. Make a real, verified backend the documented production default (or keep mock explicitly non-production).
+4. Add centralized config validation across services and formalize operational secret rotation.
+5. Keep docs status-labeled; treat historical audit text as traceability, not current claims.

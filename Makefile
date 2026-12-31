@@ -87,6 +87,38 @@ release-train-scale: | $(VENV)
 	$(PYTHON) -m ml.trainer.cli run --config ml/configs/scale-release.yaml \
 		--out ml/pretrain/artifacts/kothagpt-scale --device $(DEVICE)
 
+# B1: evaluate the scale checkpoint against the frozen A4 baselines (writes evals/results/b1).
+release-baselines-scale: | $(VENV)
+	@mkdir -p evals/results/b1
+	$(PYTHON) -m evals.run --suite evals/suites/bangla.yaml --split all --target model \
+		--checkpoint ml/pretrain/artifacts/kothagpt-scale \
+		--tokenizer ml/tokenizer/artifacts/best/tokenizer.json \
+		--max-new-tokens $(EVAL_MAX_NEW_TOKENS) --out-dir evals/results/b1 --name bangla-model
+	@for s in bangla-robustness safety refusal preference; do \
+		$(PYTHON) -m evals.run --suite evals/suites/$$s.yaml --split all --target model \
+			--checkpoint ml/pretrain/artifacts/kothagpt-scale \
+			--tokenizer ml/tokenizer/artifacts/best/tokenizer.json \
+			--max-new-tokens $(EVAL_MAX_NEW_TOKENS) --out-dir evals/results/b1 --name $$s-model || exit 1; \
+	done
+	$(PYTHON) -m evals.run --suite evals/suites/hallucination.yaml \
+		--data-dir data/benchmarks/hallucination/v1 --split all --target model \
+		--checkpoint ml/pretrain/artifacts/kothagpt-scale \
+		--tokenizer ml/tokenizer/artifacts/best/tokenizer.json \
+		--max-new-tokens $(EVAL_MAX_NEW_TOKENS) --out-dir evals/results/b1 --name hallucination-model
+	@for s in sft-bn sft-en sft-code sft-reasoning; do \
+		$(PYTHON) -m evals.run --suite evals/suites/$$s.yaml --split all --target model \
+			--checkpoint ml/pretrain/artifacts/kothagpt-scale \
+			--tokenizer ml/tokenizer/artifacts/best/tokenizer.json \
+			--max-new-tokens 16 --out-dir evals/results/b1 --name $$s-model || exit 1; \
+	done
+
+# B1: gate B1 candidate results against frozen A4 baselines.
+release-gate-scale: | $(VENV)
+	$(PYTHON) -m evals.gate \
+		--candidate $$(ls evals/results/b1/*-model.json) \
+		--baseline $$(ls evals/results/baseline/*-model.json) \
+		--json-out evals/results/b1/gate.json
+
 # A4: freeze real (non-mock) baselines against the smoke checkpoint.
 release-baselines: | $(VENV)
 	$(PYTHON) -m evals.run --suite evals/suites/bangla.yaml --split all --target model \
@@ -116,6 +148,8 @@ release-gate: | $(VENV)
 	$(PYTHON) -m evals.gate \
 		--candidate $$(ls evals/results/baseline/*-model.json) \
 		--baseline $$(ls evals/results/baseline/*-model.json)
+
+.PHONY: release-corpus release-tokenizer release-tokenized release-train release-train-scale release-baselines-scale release-gate-scale release-baselines release-gate
 
 test: | $(VENV)
 	$(PYTHON) -m pytest tests

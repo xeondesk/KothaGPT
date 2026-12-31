@@ -182,6 +182,26 @@ make eval-gate CANDIDATE=<new-results.json> BASELINE=<baseline.json>
 
 CI runs `release-eval-gate` (KGPT-004); it fails on a critical regression.
 
+### B1 scale checkpoint (smoke-scale, not quality-proven)
+
+After the A1–A4 smoke stack exists, the B1 scale run uses the same corpus/tokenizer:
+
+```bash
+python -m ml.trainer.cli run --config ml/configs/scale-release.yaml \
+  --out ml/pretrain/artifacts/kothagpt-scale --device cpu --resume
+
+make sign-artifacts   ARTIFACTS="ml/pretrain/artifacts/kothagpt-scale ml/tokenizer/artifacts/best"
+make verify-artifacts ARTIFACTS="ml/pretrain/artifacts/kothagpt-scale ml/tokenizer/artifacts/best"
+
+make release-baselines-scale EVAL_MAX_NEW_TOKENS=64
+make release-gate-scale
+```
+
+This writes candidate results to `evals/results/b1/` and compares them to the frozen
+`evals/results/baseline/*-model.json` baselines. Do not treat passing B1 gate
+deltas as production-quality evidence; record the loss curve and gate output in
+`docs/training-runs/b1-scale-2026-12-09.md` and `docs/model-card.md`.
+
 ---
 
 ## 4. Promotion checklist
@@ -209,5 +229,5 @@ build or an unsigned artifact.
 | `SBOM: FAIL missing lockfiles` | A package manager lockfile is absent | Commit the lockfile |
 | `Dataset: FAIL CURRENT ... MANIFEST.json` | Pointer without manifest | Rebuild/version the dataset |
 | `Model: FAIL ... verification failed` | Unsigned/tampered/stale artifact | Re-sign the immutable release |
-| `Tokenizer: FAIL missing ...` | No built tokenizer | `make tokenizer-build` |
+| `Tokenizer: FAIL missing ...` | No built tokenizer | `make release-tokenizer` (A2) or `make tokenizer-build` |
 | Strict mode fails on warnings | Release inputs incomplete | Finish A1–A4 or relax only for non-release builds |

@@ -189,9 +189,13 @@ plan when complete.
     - Signing-key rotation support: verification accepts previous keys via
       `KOTHA_ARTIFACT_KEYS` (`services/security/signing.py`); procedure in
       `docs/release-artifacts.md`.
-11. **B4 — Historical docs refresh (P2) — 🟡 in progress**
+11. **B4 — Historical docs refresh (P2) — ✅ done (2026-12-09)**
     - `docs/FINAL_ASSESSMENT.md` banner extended with dated superseded-claims
-      pointers. Full underlying-text refresh of `docs/audit/*` remains.
+      pointers (kept as a snapshot + pointer).
+    - `docs/audit/REPOSITORY_INVENTORY.md`, `docs/audit/ENGINEERING_GAP_ANALYSIS.md`,
+      and `docs/audit/SECURITY_AND_RESPONSIBLE_AI.md` refreshed to reflect current
+      repo state (KGPT-001…007, A1–A4, B1 in progress) while retaining traceable
+      gap IDs/snapshot context.
 
 ---
 

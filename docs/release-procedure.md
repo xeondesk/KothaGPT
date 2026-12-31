@@ -193,7 +193,7 @@ python -m ml.trainer.cli run --config ml/configs/scale-release.yaml \
 make sign-artifacts   ARTIFACTS="ml/pretrain/artifacts/kothagpt-scale ml/tokenizer/artifacts/best"
 make verify-artifacts ARTIFACTS="ml/pretrain/artifacts/kothagpt-scale ml/tokenizer/artifacts/best"
 
-make release-baselines-scale EVAL_MAX_NEW_TOKENS=64
+make release-baselines-scale
 make release-gate-scale
 ```
 
